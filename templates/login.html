@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09090c">
+<title>CGU GLORY — Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+body{min-height:100svh}
+.split{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.hero{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:clamp(28px,5vw,64px);overflow:hidden;border-right:1px solid var(--ln2);
+  background:linear-gradient(160deg,rgba(255,61,84,.22),transparent 55%),repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 2px,transparent 2px 16px),var(--s1)}
+.hero:after{content:"";position:absolute;right:-1px;top:0;bottom:0;width:6px;background:var(--fire)}
+.hero-brand{display:flex;align-items:center;gap:14px}
+.logo-box{width:52px;height:52px;overflow:hidden;background:var(--s2);flex:none}
+.logo-box img{width:100%;height:100%;object-fit:cover;display:block}
+.hero-brand .brand-name{font-size:22px}
+.kicker{font:600 12px var(--head);letter-spacing:.2em;text-transform:uppercase;color:var(--fire)}
+.hero h1{margin:12px 0 14px;font:700 clamp(34px,5vw,62px)/1.02 var(--head);font-style:italic;text-transform:uppercase}
+.hero h1 em{color:var(--fire);font-style:inherit}
+.hero p{max-width:460px;color:var(--dim);font-size:15px}
+.hero-points{list-style:none;display:grid;gap:14px;max-width:460px}
+.hero-points li{display:flex;gap:14px;align-items:flex-start}
+.hero-points i{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--fire);color:var(--fire);flex:none}
+.hero-points b{display:block;font:700 13px var(--head);text-transform:uppercase;letter-spacing:.06em}
+.hero-points span{font-size:12.5px;color:var(--dim)}
+.hero-foot{font-size:11.5px;color:var(--mut);letter-spacing:.1em;text-transform:uppercase}
+.panel{display:flex;align-items:center;justify-content:center;padding:clamp(24px,5vw,56px)}
+.panel-in{width:100%;max-width:400px;animation:rise .45s both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.panel h2{font:700 28px/1.1 var(--head);text-transform:uppercase;letter-spacing:.04em}
+.panel .sub{margin:8px 0 24px;color:var(--dim);font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:18px}
+.tab{height:42px;color:var(--mut);transition:.2s}
+.tab:hover{color:var(--tx)}
+.field{position:relative;margin-bottom:12px}
+.field i{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:14px;pointer-events:none}
+.field:focus-within i{color:var(--fire)}
+.field input{width:100%;height:52px;padding:0 16px 0 46px;font-size:16px;transition:.15s}
+.field input::placeholder{color:var(--mut)}
+#confirm-field{display:none}
+.panel .btn.go{width:100%;height:54px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--fire);color:#fff;border:0;font:700 14px var(--head);text-transform:uppercase;letter-spacing:.12em;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.panel .btn.go:hover:not(:disabled){filter:brightness(1.12)}
+.err{min-height:20px;margin-top:10px;text-align:center;color:var(--err);font-size:13px;font-weight:600}
+@media(max-width:899px){
+  .split{grid-template-columns:1fr}
+  .hero{padding:20px 18px 22px;gap:12px;border-right:0;border-bottom:1px solid var(--ln2)}
+  .hero:after{top:auto;left:0;right:0;width:auto;height:4px;bottom:-1px}
+  .hero p,.hero-points,.hero-foot{display:none}
+  .hero h1{font-size:28px;margin:8px 0 0}
+  .panel{align-items:flex-start;padding:24px 18px 40px}
+  .panel h2{font-size:24px}
+}
+</style>
+<style>
+/* CGU shared theme */
+/* CGU — "Tactical" design system: panel potong sudut, aksen merah, huruf Chakra Petch.
+   Ganti warna cukup di :root. */
+:root{
+  --bg:#09090c; --ink:#070709; --s1:#111116; --s2:#17171d; --s3:#23232b;
+  --ln:rgba(255,255,255,.08); --ln2:rgba(255,255,255,.17);
+  --tx:#f3f4f6; --dim:#a9abb4; --mut:#71737d;
+  --fire:#ff3d54; --fire2:#ff7a89; --ice:#38d9ff; --ok:#43f0a0; --warn:#ffd166; --err:#ff5d73;
+  --on-fire:#fff; --grad:#ff3d54;
+  --r-s:0; --r-m:0; --r-l:0; --cut:16px; --cut-s:8px; --gap:16px;
+  --head:'Chakra Petch',Inter,system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{color:var(--tx);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(40rem 22rem at 0% 0%,rgba(255,61,84,.10),transparent 60%),repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 14px),var(--bg);
+  background-attachment:fixed}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+img,svg{max-width:100%}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Panel: sudut atas-kanan & bawah-kiri dipotong, garis merah di atas */
+.card,.buy-banner,.clan-map-wrap,.glory-chart-card,.guild-card,.login-card,.stat-box,.clan-hero,
+.modal,.notice-modal,.jxe-pop-card,.launch-modal-box,#adm-pop-card{
+  background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--s1);
+  border:1px solid var(--ln2);border-top:2px solid var(--fire);border-radius:0;box-shadow:none;
+  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.clan-hero{background:linear-gradient(135deg,rgba(255,61,84,.14),transparent 45%),var(--s2)}
+.clan-hero:after{background:radial-gradient(circle,rgba(56,217,255,.14),transparent 70%)}
+.buy-banner{background:linear-gradient(100deg,rgba(255,61,84,.22),transparent 60%),var(--s1)}
+.stat-box,.guild-card{--cut:12px}
+.card-ic,.jxe-pop-ic,.lm-ic,#adm-pop-ic{border-radius:0;background:transparent;border:1px solid var(--fire);color:var(--fire)}
+.card-title,.ch-title,.gc-sq-id,.modal-head h3,.notice-title,.jxe-pop-tt,.lm-tt,.bb-title{font:700 15px/1.2 var(--head);text-transform:uppercase;letter-spacing:.06em}
+.ch-title{font-size:clamp(20px,4vw,28px)}
+.card-head{border-bottom:1px solid var(--ln)}
+
+/* Topbar & merek */
+.topbar{background:rgba(9,9,12,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+.topbar:after{content:"";position:absolute;left:0;bottom:-1px;width:120px;height:2px;background:var(--fire);pointer-events:none}
+.tb-logo,.tb-ic{border-radius:0;border:1px solid var(--fire);box-shadow:none;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+.tb-brand,.tb-name{font:700 18px/1 var(--head);font-style:italic;text-transform:uppercase;letter-spacing:.08em;color:var(--tx)}
+.tb-brand:before,.tb-brand:after,.tb-name:before,.tb-name:after{content:none!important}
+.tb-brand span,.tb-name span{color:var(--fire);font-weight:700}
+.tb-pill{border-radius:0;font:600 12px var(--head);letter-spacing:.04em;background:var(--s1);border:1px solid var(--ln2);clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
+.pro-badge,.tb-avatar{background:var(--fire);border-color:var(--fire);color:#fff;border-radius:0}
+.avatar-menu{border-radius:0;border-top:2px solid var(--fire)}
+
+/* Navigasi */
+.nav{background:rgba(9,9,12,.96);border-top:1px solid var(--ln2);box-shadow:none}
+.nav-btn{font:600 10.5px var(--head);text-transform:uppercase;letter-spacing:.08em;min-height:56px}
+.nav-btn.active{background:linear-gradient(180deg,rgba(255,61,84,.16),transparent);color:var(--fire)}
+.nav-btn.active:before{height:3px;left:0;right:0;border-radius:0;box-shadow:none;background:var(--fire)}
+@media(min-width:900px){
+  .nav{border-right:1px solid var(--ln2)}
+  .nav-btn.active{background:linear-gradient(90deg,rgba(255,61,84,.16),transparent)}
+  .nav-btn.active:before{top:0;bottom:0;left:0;right:auto;width:3px;height:auto}
+}
+
+/* Form */
+.field label,.gcc-kpi .l,.gc-kpi-cell .k,.ch-big-glory .lbl,.ch-rstat .l,.clan-map-head,.stat-box .lbl,.stat-box .lbl{font:600 11px var(--head);text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.field input,.field select,.field textarea,.sq-search,.admin-search,.lg-field input,#adm-pop-input{border-radius:0;background:var(--ink);border:1px solid var(--ln2);border-bottom:2px solid var(--ln2);color:var(--tx)}
+.field input:focus,.field select:focus,.field textarea:focus,.sq-search:focus,.admin-search:focus,.lg-field input:focus,#adm-pop-input:focus{border-color:var(--ln2);border-bottom-color:var(--fire);box-shadow:none;outline:0}
+.launch-footer,.info{border-radius:0;border:1px dashed var(--ln2);background:var(--ink)}
+
+/* Tombol */
+.launch-btn,.notice-btn,.squad-download-btn,.jxe-pop-btn.ok,.lg-btn,.btn-gold,.btn-violet,.login-card .btn,.card>form .btn{
+  background:var(--fire)!important;color:#fff!important;border:0;border-radius:0;box-shadow:none!important;
+  font:700 14px var(--head)!important;text-transform:uppercase;letter-spacing:.1em;
+  clip-path:polygon(0 0,calc(100% - var(--cut-s)) 0,100% var(--cut-s),100% 100%,var(--cut-s) 100%,0 calc(100% - var(--cut-s)))}
+.launch-btn:hover:not(:disabled),.lg-btn:hover:not(:disabled),.btn-gold:hover:not(:disabled),.btn-violet:hover:not(:disabled),.notice-btn:hover,.squad-download-btn:hover{filter:brightness(1.12);transform:none}
+.launch-btn.insufficient{background:var(--s3)!important;color:var(--mut)!important}
+.jxe-pop-btn.ok.danger{background:var(--err)!important}
+.btn,.ref,.ch-sync-btn,.sq-mini-btn,.gc-pill-btn,.dtl-btn,.dtl-bar-btn,.adm-chip-btn,.adm-sm,.copy,.sq-chip,.pop-btns button{border-radius:0;background:var(--s2);border:1px solid var(--ln2);font-family:var(--head);font-weight:600;letter-spacing:.04em}
+.btn:hover:not(:disabled),.ref:hover,.ch-sync-btn:hover,.sq-mini-btn:hover,.gc-pill-btn:hover:not(:disabled),.adm-chip-btn:hover,.adm-sm:hover,.copy:hover{background:var(--s3);border-color:var(--fire);transform:none}
+.gc-pill-btn.accent,.dtl-bar-btn.gold,.dtl-btn.accent{background:rgba(255,61,84,.14);border-color:var(--fire);color:var(--fire2)}
+.gc-pill-btn.emerald,.dtl-bar-btn.emerald{background:rgba(56,217,255,.1);border-color:rgba(56,217,255,.4);color:var(--ice)}
+.sq-chip.active,.gh-badge,.adm-chip-btn.active{background:var(--fire);border-color:var(--fire);color:#fff}
+.btn-danger,.adm-sm.danger,.adm-chip-btn.danger,.gc-pill-btn.del-ic{color:var(--err);border-color:rgba(255,93,115,.4)}
+.msg,.toast{border-radius:0}
+.toast{background:var(--s2);border-left:4px solid var(--fire);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+
+/* Data */
+.gc-strip,.gcc-kpi,.dtl-kpi,.tx-row,.gc-bot-tile,.squad-bot,.dtl-bot,.map-clan-box,.map-grp-node,.lm-info,.lm-steps-box,.row,.adm-log-row{border-radius:0}
+.row{border-left:2px solid var(--ln2)}.row:hover{border-left-color:var(--fire)}
+.ch-big-glory .val,.lm-gen-grid .num,.stat-box .val,.gc-kpi-cell .v,.gcc-kpi .v{font-family:var(--head);letter-spacing:.01em}
+.stat-box .val{color:var(--tx)}
+.gc-thin-bar i,.lm-bar i{background:linear-gradient(90deg,var(--fire),var(--ice))}
+.gc-thin-bar,.gcc-bar-track,.lm-bar{border-radius:0}
+.gc-running,.dotpill,.ch-pill{border-radius:0}.ch-pill{background:rgba(56,217,255,.14)}
+.tx-ic,.squad-bot-ic,.bb-ic{border-radius:0}
+.squad-bot-ic,.bb-ic{background:var(--fire);color:#fff}
+.admin-nav,.tabs{border-radius:0;background:var(--ink);border:1px solid var(--ln2)}
+.admin-nav a,.tab{border-radius:0;font-family:var(--head);text-transform:uppercase;letter-spacing:.08em;font-size:12px}
+.admin-nav a.active,.tab.active{background:var(--fire);color:#fff;box-shadow:none}
+.admin-nav a.active i{color:#fff}
+.logo-box,.lg-ic{border-radius:0;border:1px solid var(--fire);box-shadow:none;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.brand-name,.lg-title{font:700 28px/1 var(--head);font-style:italic;text-transform:uppercase;letter-spacing:.1em}
+.brand-name span,.lg-title span{color:var(--fire);font-weight:700}
+
+/* ===== Rapi & responsif ===== */
+.shell{width:min(100%,1120px)}
+.tab-page .card{padding:clamp(16px,2.2vw,24px);margin-bottom:var(--gap)}
+.tab-page .card-head{margin-bottom:clamp(14px,2vw,20px)}
+.launch-steps{max-width:560px}
+.form-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.form-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card-title,.ch-title,.user-name,.tx-title{overflow-wrap:anywhere}
+.ref,.ch-sync-btn,.sq-mini-btn{min-height:40px}
+.sq-chip{min-height:36px;display:inline-flex;align-items:center}
+.gc-pill-btn{min-height:42px}
+.toast-wrap{max-width:min(420px,calc(100vw - 28px));left:auto}
+@media(min-width:900px){.toast-wrap{top:76px}}
+@media(min-width:761px) and (max-width:1099px){.gc-cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  .form-grid-3,.form-grid-2{grid-template-columns:minmax(0,1fr)}
+  .launch-steps{max-width:none}.launch-step b{font-size:11.5px}
+  .nav-btn{min-height:60px}
+  .topbar{padding-top:max(10px,env(safe-area-inset-top))}
+  .card,.login-card,.clan-hero{--cut:12px}
+}
+@media(max-width:380px){
+  .tb-brand,.tb-name{font-size:15px}.tb-pill{padding:6px 9px}
+  .shell{padding-left:10px;padding-right:10px}.tab-page .card{padding:14px}
+  .gc-bar-actions{grid-template-columns:1fr 1fr}
+}
+@media(max-height:480px) and (orientation:landscape){.nav-btn{min-height:44px;padding:6px 2px}.nav-btn i{font-size:15px}}
+
+</style>
+<style>
+/* Banner video */
+.hero{isolation:isolate}
+.hero>*{position:relative;z-index:2}
+.hero>.hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;opacity:0;transition:opacity .8s ease}
+.hero>.hero-video.ready{opacity:1}
+.hero>.hero-shade{position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(9,9,12,.82) 0%,rgba(9,9,12,.45) 55%,rgba(9,9,12,.7) 100%),linear-gradient(0deg,rgba(9,9,12,.9) 0%,transparent 45%),linear-gradient(160deg,rgba(255,61,84,.28),transparent 55%)}
+/* Cadangan kalau video belum ada: garis diagonal bergerak */
+.hero.no-video{animation:heroSweep 14s linear infinite;background-size:auto,48px 48px,auto}
+@keyframes heroSweep{to{background-position:0 0,48px 48px,0 0}}
+@media(max-width:899px){
+  .hero{min-height:230px;justify-content:flex-end}
+  .hero>.hero-shade{background:linear-gradient(0deg,rgba(9,9,12,.92) 0%,rgba(9,9,12,.35) 70%),linear-gradient(160deg,rgba(255,61,84,.3),transparent 60%)}
+  .hero-brand{position:absolute!important;top:18px;left:18px}
+  .hero h1{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.hero.no-video{animation:none}}
+</style>
+</head>
+<body>
+<div class="split">
+    <section class="hero">
+        <video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="auto" poster="../assets/login-poster.jpg">
+            <source src="../assets/login-banner.webm" type="video/webm">
+            <source src="../assets/login-banner.mp4" type="video/mp4">
+        </video>
+        <div class="hero-shade"></div>
+        <div class="hero-brand">
+            <div class="logo-box"><img src="../assets/guild-emblem.png?v=3" alt=""></div>
+            <div class="brand-name">CGU<span> GLORY</span></div>
+        </div>
+        <div>
+            <div class="kicker">Bot Control Panel</div>
+            <h1>Rank glory,<br><em>on autopilot.</em></h1>
+            <p>Launch squads, follow glory live and manage your credits from one console.</p>
+        </div>
+        <ul class="hero-points">
+            <li><i class="fa-solid fa-bolt"></i><div><b>Launch in seconds</b><span>Isolated 4-bot squads for any guild.</span></div></li>
+            <li><i class="fa-solid fa-chart-line"></i><div><b>Live tracking</b><span>Glory, matches and bot status in real time.</span></div></li>
+            <li><i class="fa-solid fa-ticket"></i><div><b>Credits &amp; coupons</b><span>Redeem codes and top up whenever you need.</span></div></li>
+        </ul>
+        <div class="hero-foot">CGU BR Rank Glory System</div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-in">
+            <h2 id="form-title">Welcome back</h2>
+            <p class="sub" id="form-sub">Sign in to your control panel.</p>
+
+            <div class="tabs">
+                <button class="tab active" type="button" onclick="switchTab('login',this)">Login</button>
+                <button class="tab" type="button" onclick="switchTab('register',this)">Sign Up</button>
+            </div>
+
+            <form onsubmit="submitForm(event)">
+                <div class="field"><i class="fa-solid fa-user"></i>
+                    <input id="username" type="text" placeholder="Username" autocomplete="off" required>
+                </div>
+                <div class="field"><i class="fa-solid fa-lock"></i>
+                    <input id="password" type="password" placeholder="Password" autocomplete="off" required>
+                </div>
+                <div class="field" id="confirm-field"><i class="fa-solid fa-lock"></i>
+                    <input id="confirm" type="password" placeholder="Confirm Password" autocomplete="off">
+                </div>
+                <div id="err" class="err"></div>
+                <button class="btn go" type="submit" id="submit-btn">
+                    <i class="fa-solid fa-right-to-bracket"></i> Sign In
+                </button>
+            </form>
+        </div>
+    </section>
+</div>
+
+<script>
+let mode = "login";
+
+function switchTab(m, btn){
+    mode = m;
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("submit-btn").innerHTML = m === "login"
+        ? '<i class="fa-solid fa-right-to-bracket"></i> Sign In'
+        : '<i class="fa-solid fa-user-plus"></i> Create Account';
+    document.getElementById("confirm-field").style.display = m === "register" ? "block" : "none";
+    document.getElementById("form-title").innerText = m === "login" ? "Welcome back" : "Create account";
+    document.getElementById("form-sub").innerText = m === "login" ? "Sign in to your control panel." : "Join CGU Glory in a few seconds.";
+    document.getElementById("err").innerText = "";
+    document.getElementById("confirm").value = "";
+}
+
+async function submitForm(e){
+    e.preventDefault();
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const err = document.getElementById("err");
+    err.innerText = "";
+
+    if(mode === "register"){
+        const confirm = document.getElementById("confirm").value;
+        if(password !== confirm){
+            err.innerText = "❌ Password doesn't match!";
+            return;
+        }
+    }
+
+    try{
+        const r = await fetch("/api/auth/" + mode, {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({username, password})
+        });
+        const d = await r.json();
+        if(d.ok){
+            if(mode === "register"){
+                const r2 = await fetch("/api/auth/login", {
+                    method:"POST", headers:{"Content-Type":"application/json"},
+                    body: JSON.stringify({username, password})
+                });
+                const d2 = await r2.json();
+                if(d2.ok){ location.href = "/dashboard"; return; }
+            } else {
+                location.href = "/dashboard"; return;
+            }
+        }
+        err.innerText = d.error || "Failed";
+    }catch(ex){ err.innerText = "Network error"; }
+}
+
+(function(){
+    var v=document.getElementById("hero-video"),h=v&&v.parentElement;
+    if(!v) return;
+    function fail(){ v.remove(); h.classList.add("no-video"); }
+    v.addEventListener("loadeddata",function(){ v.classList.add("ready"); });
+    v.addEventListener("error",fail,true);
+    v.querySelectorAll("source").forEach(function(s){ s.addEventListener("error",function(){
+        if(s===v.querySelector("source:last-of-type")) fail(); }); });
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){ v.removeAttribute("autoplay"); v.pause(); }
+    var p=v.play(); if(p&&p.catch) p.catch(function(){});
+})();
+</script>
+</body>
+</html>

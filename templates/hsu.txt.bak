@@ -1,0 +1,140 @@
+ubahkan fungsi major login dan get login data di bawah ini 
+
+async def get_payload(access_token, open_id, platform, version, lang_code="en", region="BD"):
+    device_id = f"Google|{uuid.uuid4()}"
+    major_login = {
+        "3": str(datetime.now())[:-7],
+        "4": "free fire",
+        "5": 1,
+        "7": f"{version}",
+        "8": "Android OS 14 / API-34 (UP1A.231005.007/E135FXXSEEZE2)",
+        "9": "Handheld", "11": "CarrierDataNetwork",
+        "12": 1672, "13": 750, "14": "338",
+        "15": "ARMv7 VFPv3 NEON | 2002 | 8",
+        "16": 3702, "17": "Mali-G52",
+        "18": "OpenGL ES 3.2 v1.r38p1-01bet0-mbs2v41_0.6d20ec041e51b2f2d25dfc265586ebe8",
+        "19": device_id, "20": "104.28.197.151", "21": lang_code,
+        "22": f"{open_id}", "23": f"{platform}", "24": "Handheld",
+        "25": "samsung SM-E135F", "26": "BD",
+        "29": f"{access_token}", "30": 1, "42": "Cellular",
+        "57": "7428b253defc164018c604a1ebbfebdf",
+        "60": 52037, "61": 5355, "62": 3723, "63": 3,
+        "64": 5483, "65": 52037, "66": 5483, "67": 52037,
+        "73": 2,
+        "74": "/data/app/~~yACsV8QOk9OexgajWQP30A==/com.dts.freefireth-Bi_wPVrrhYM2nYncc29q7Q==/lib/arm",
+        "76": 1,
+        "77": "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~yACsV8QOk9OexgajWQP30A==/com.dts.freefireth-Bi_wPVrrhYM2nYncc29q7Q==/base.apk",
+        "78": 3, "79": 1, "81": "32", "83": "2019121229",
+        "86": "OpenGLES2", "87": 8191, "88": int(platform),
+        "92": 16091, "93": "android",
+        "94": "KqsHT3Yeqo3RLRl8efNiL3aL/1SHwlSrtK0DwNAqdkNBQz70TeVy+icaIwuR3UK4b65Uf3IG5xBFEv0uu+jQZI+rOYCmNCsXjJT4QcZaYgoaaUGG",
+        "95": 111107,
+        "96": "{\"cur_rate\":null,\"support_etc2\":false}",
+        "97": 1, "98": 1,
+        "99": f"{platform}", "100": f"{platform}",
+        "102": "4503454457550c0766",
+        "104": 53792, "105": 1,
+        "106": "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|6b2078db9d22dd98f8e9386a39af8462",
+        "107": "c8e41b7a93f02d56e1a94c7b8203f5d1",
+    }
+    get_login_data = dict(major_login)
+    get_login_data["90"] = "Khulna"
+    get_login_data["91"] = "D"
+    get_login_data["99"] = "0"
+    get_login_data["103"] = 1
+    proto1 = create_proto(major_login).hex()
+    proto2 = create_proto(get_login_data).hex()
+    return bytes.fromhex(encrypt_aes(proto1)), bytes.fromhex(encrypt_aes(proto2))
+
+async def major_login(payload, login_url, release_version):
+    url = f"{login_url.rstrip('/')}/MajorLogin"
+    req_headers = {
+        "Accept": "*/*", "Authorization": "Bearer ",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "ReleaseVersion": f"{release_version}",
+        "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
+        "X-GA": "v1 1", "X-GA-SV": str(int(time.time())),
+        "X-Unity-Version": "2018.4.12f1",
+    }
+    try:
+        ssl_context = ssl.create_default_context()
+        ssl_context.check_hostname = False
+        ssl_context.verify_mode = ssl.CERT_NONE
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+            async with session.post(url, headers=req_headers, data=payload, ssl=ssl_context) as response:
+                response_content = await response.read()
+                print_info(f"[MAJOR-LOGIN] status={response.status} len={len(response_content)}")
+                if response.status != 200:
+                    print_warning(f"[MAJOR-LOGIN] HTTP {response.status}: {response_content[:120]!r}")
+                    return None
+                if len(response_content) < 200:
+                    print_warning(f"[MAJOR-LOGIN] Short: {response_content.hex()}")
+                    return None
+
+                best = None; best_score = -1; best_off = 0
+                offsets_to_try = [64, 0, 48, 32, 80, 16, 128, 8, 96, 60, 56, 40, 24, 20, 12, 4]
+                for offset in offsets_to_try:
+                    if offset >= len(response_content): continue
+                    cb = response_content[offset:]
+                    cand = None
+                    try: cand = decode_protobuf_dict(cb)
+                    except Exception: cand = None
+                    if not cand:
+                        try:
+                            c2 = decode_protobuf_2(cb)
+                            if c2: cand = {str(k): {"data": v} for k, v in c2.items()}
+                        except Exception: cand = None
+                    if not cand: continue
+                    keys = set(cand.keys())
+                    has_jwt = ("8" in keys) or (8 in keys)
+                    has_url = ("10" in keys) or (10 in keys)
+                    score = len(cand) + (100 if has_jwt else 0) + (50 if has_url else 0)
+                    if score > best_score:
+                        best = cand; best_score = score; best_off = offset
+                    if has_jwt and has_url: break
+                if not best:
+                    print_warning(f"[MAJOR-LOGIN] Could not decode response")
+                    return None
+                keys_found = sorted(best.keys(), key=lambda x: int(x) if str(x).isdigit() else 0)
+                print_info(f"[MAJOR-LOGIN] decoded at offset {best_off} | fields={keys_found}")
+                if ("8" not in best) and (8 not in best):
+                    print_warning(f"[MAJOR-LOGIN] No JWT (field 8)")
+                    return None
+                best["__RAW_HEX__"] = response_content.hex()
+                best["__OFFSET__"] = best_off
+                return best
+    except asyncio.TimeoutError:
+        print_error("[MAJOR-LOGIN] TIMEOUT"); return None
+    except Exception as e:
+        print_error(f"[MAJOR-LOGIN] {e}"); traceback.print_exc(); return None
+
+async def get_login_data(payload, jwt_token, server_url, release_version):
+    url = f"{server_url.rstrip('/')}/GetLoginData"
+    hdrs = {"Accept":"*/*","Authorization":f"Bearer {jwt_token}",
+        "Content-Type":"application/x-www-form-urlencoded",
+        "ReleaseVersion":f"{release_version}",
+        "User-Agent":"UnityPlayer/2018.4.12f1","X-GA":"v1 1",
+        "X-GA-SV":str(int(time.time())),"X-Unity-Version":"2018.4.12f1"}
+    try:
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False; ssl_ctx.verify_mode = ssl.CERT_NONE
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
+            async with s.post(url, headers=hdrs, data=payload, ssl=ssl_ctx) as r:
+                if r.status != 200: return None
+                content = await r.read()
+                for off in [0,64,48,32,80,16,128,8,96]:
+                    if off >= len(content): continue
+                    try:
+                        c = decode_protobuf_dict(content[off:])
+                        if c and len(c) >= 3: return c
+                    except Exception: pass
+                for off in [0,64,48,32,80]:
+                    if off >= len(content): continue
+                    c = decode_protobuf_2(content[off:])
+                    if c and len(c) >= 3:
+                        return {str(k):{"data":v} for k,v in c.items()}
+        return None
+    except Exception: return None
+    
+    
+dengan 👇🏼, tetapi struktur request tetep sama
