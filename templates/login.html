@@ -7,6 +7,8 @@
 <title>CGU GLORY — Sign In</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 body{min-height:100svh}
 .split{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
@@ -56,8 +58,6 @@ body{min-height:100svh}
 </style>
 <style>
 /* CGU shared theme */
-/* CGU — "Tactical" design system: panel potong sudut, aksen merah, huruf Chakra Petch.
-   Ganti warna cukup di :root. */
 :root{
   --bg:#09090c; --ink:#070709; --s1:#111116; --s2:#17171d; --s3:#23232b;
   --ln:rgba(255,255,255,.08); --ln2:rgba(255,255,255,.17);
@@ -78,7 +78,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 img,svg{max-width:100%}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* Panel: sudut atas-kanan & bawah-kiri dipotong, garis merah di atas */
 .card,.buy-banner,.clan-map-wrap,.glory-chart-card,.guild-card,.login-card,.stat-box,.clan-hero,
 .modal,.notice-modal,.jxe-pop-card,.launch-modal-box,#adm-pop-card{
   background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--s1);
@@ -93,7 +92,6 @@ img,svg{max-width:100%}
 .ch-title{font-size:clamp(20px,4vw,28px)}
 .card-head{border-bottom:1px solid var(--ln)}
 
-/* Topbar & merek */
 .topbar{background:rgba(9,9,12,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
 .topbar:after{content:"";position:absolute;left:0;bottom:-1px;width:120px;height:2px;background:var(--fire);pointer-events:none}
 .tb-logo,.tb-ic{border-radius:0;border:1px solid var(--fire);box-shadow:none;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
@@ -104,7 +102,6 @@ img,svg{max-width:100%}
 .pro-badge,.tb-avatar{background:var(--fire);border-color:var(--fire);color:#fff;border-radius:0}
 .avatar-menu{border-radius:0;border-top:2px solid var(--fire)}
 
-/* Navigasi */
 .nav{background:rgba(9,9,12,.96);border-top:1px solid var(--ln2);box-shadow:none}
 .nav-btn{font:600 10.5px var(--head);text-transform:uppercase;letter-spacing:.08em;min-height:56px}
 .nav-btn.active{background:linear-gradient(180deg,rgba(255,61,84,.16),transparent);color:var(--fire)}
@@ -115,13 +112,11 @@ img,svg{max-width:100%}
   .nav-btn.active:before{top:0;bottom:0;left:0;right:auto;width:3px;height:auto}
 }
 
-/* Form */
 .field label,.gcc-kpi .l,.gc-kpi-cell .k,.ch-big-glory .lbl,.ch-rstat .l,.clan-map-head,.stat-box .lbl,.stat-box .lbl{font:600 11px var(--head);text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 .field input,.field select,.field textarea,.sq-search,.admin-search,.lg-field input,#adm-pop-input{border-radius:0;background:var(--ink);border:1px solid var(--ln2);border-bottom:2px solid var(--ln2);color:var(--tx)}
 .field input:focus,.field select:focus,.field textarea:focus,.sq-search:focus,.admin-search:focus,.lg-field input:focus,#adm-pop-input:focus{border-color:var(--ln2);border-bottom-color:var(--fire);box-shadow:none;outline:0}
 .launch-footer,.info{border-radius:0;border:1px dashed var(--ln2);background:var(--ink)}
 
-/* Tombol */
 .launch-btn,.notice-btn,.squad-download-btn,.jxe-pop-btn.ok,.lg-btn,.btn-gold,.btn-violet,.login-card .btn,.card>form .btn{
   background:var(--fire)!important;color:#fff!important;border:0;border-radius:0;box-shadow:none!important;
   font:700 14px var(--head)!important;text-transform:uppercase;letter-spacing:.1em;
@@ -138,7 +133,6 @@ img,svg{max-width:100%}
 .msg,.toast{border-radius:0}
 .toast{background:var(--s2);border-left:4px solid var(--fire);box-shadow:0 14px 34px rgba(0,0,0,.5)}
 
-/* Data */
 .gc-strip,.gcc-kpi,.dtl-kpi,.tx-row,.gc-bot-tile,.squad-bot,.dtl-bot,.map-clan-box,.map-grp-node,.lm-info,.lm-steps-box,.row,.adm-log-row{border-radius:0}
 .row{border-left:2px solid var(--ln2)}.row:hover{border-left-color:var(--fire)}
 .ch-big-glory .val,.lm-gen-grid .num,.stat-box .val,.gc-kpi-cell .v,.gcc-kpi .v{font-family:var(--head);letter-spacing:.01em}
@@ -156,7 +150,6 @@ img,svg{max-width:100%}
 .brand-name,.lg-title{font:700 28px/1 var(--head);font-style:italic;text-transform:uppercase;letter-spacing:.1em}
 .brand-name span,.lg-title span{color:var(--fire);font-weight:700}
 
-/* ===== Rapi & responsif ===== */
 .shell{width:min(100%,1120px)}
 .tab-page .card{padding:clamp(16px,2.2vw,24px);margin-bottom:var(--gap)}
 .tab-page .card-head{margin-bottom:clamp(14px,2vw,20px)}
@@ -183,7 +176,6 @@ img,svg{max-width:100%}
   .gc-bar-actions{grid-template-columns:1fr 1fr}
 }
 @media(max-height:480px) and (orientation:landscape){.nav-btn{min-height:44px;padding:6px 2px}.nav-btn i{font-size:15px}}
-
 </style>
 <style>
 /* Banner video */
@@ -193,7 +185,6 @@ img,svg{max-width:100%}
 .hero>.hero-video.ready{opacity:1}
 .hero>.hero-shade{position:absolute;inset:0;z-index:1;pointer-events:none;
   background:linear-gradient(90deg,rgba(9,9,12,.82) 0%,rgba(9,9,12,.45) 55%,rgba(9,9,12,.7) 100%),linear-gradient(0deg,rgba(9,9,12,.9) 0%,transparent 45%),linear-gradient(160deg,rgba(255,61,84,.28),transparent 55%)}
-/* Cadangan kalau video belum ada: garis diagonal bergerak */
 .hero.no-video{animation:heroSweep 14s linear infinite;background-size:auto,48px 48px,auto}
 @keyframes heroSweep{to{background-position:0 0,48px 48px,0 0}}
 @media(max-width:899px){
@@ -203,6 +194,17 @@ img,svg{max-width:100%}
   .hero h1{font-size:26px}
 }
 @media(prefers-reduced-motion:reduce){.hero.no-video{animation:none}}
+</style>
+<style>
+/* CAPTCHA + Google + divider */
+.captcha-wrap{display:flex;justify-content:center;margin:14px 0 4px;min-height:65px}
+.google-wrap{display:flex;justify-content:center;margin-top:14px;min-height:44px}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0 6px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.15em;font-family:var(--head);font-weight:600}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--ln2)}
+.legal{margin-top:16px;text-align:center;font-size:11.5px;color:var(--mut);line-height:1.55}
+.legal a{color:var(--fire2);text-decoration:none}
+.legal a:hover{text-decoration:underline}
+.btn.go:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -240,33 +242,74 @@ img,svg{max-width:100%}
                 <button class="tab" type="button" onclick="switchTab('register',this)">Sign Up</button>
             </div>
 
-            <form onsubmit="submitForm(event)">
+            <form onsubmit="submitForm(event)" id="auth-form">
                 <div class="field"><i class="fa-solid fa-user"></i>
-                    <input id="username" type="text" placeholder="Username" autocomplete="off" required>
+                    <input id="username" type="text" placeholder="Username" autocomplete="username" required>
                 </div>
                 <div class="field"><i class="fa-solid fa-lock"></i>
-                    <input id="password" type="password" placeholder="Password" autocomplete="off" required>
+                    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
                 </div>
                 <div class="field" id="confirm-field"><i class="fa-solid fa-lock"></i>
-                    <input id="confirm" type="password" placeholder="Confirm Password" autocomplete="off">
+                    <input id="confirm" type="password" placeholder="Confirm Password" autocomplete="new-password">
                 </div>
+
+                <!-- Cloudflare Turnstile CAPTCHA -->
+                <div class="captcha-wrap">
+                    <div class="cf-turnstile"
+                         data-sitekey="0x4AAAAAAGqZErtYitYKZuoY"
+                         data-theme="dark"
+                         data-callback="onCaptchaOk"
+                         data-expired-callback="onCaptchaExpired"
+                         data-error-callback="onCaptchaExpired"></div>
+                </div>
+
                 <div id="err" class="err"></div>
                 <button class="btn go" type="submit" id="submit-btn">
                     <i class="fa-solid fa-right-to-bracket"></i> Sign In
                 </button>
             </form>
+
+            <div class="divider">or continue with</div>
+
+            <!-- Google Sign-In -->
+            <div class="google-wrap">
+                <div id="g_id_onload"
+                     data-client_id="1035575401676-veih7s1kem8tb6d0qbgs6uv6tpff6l3p.apps.googleusercontent.com"
+                     data-callback="onGoogleCredential"
+                     data-auto_prompt="false"
+                     data-ux_mode="popup"></div>
+                <div class="g_id_signin"
+                     data-type="standard"
+                     data-shape="rectangular"
+                     data-theme="filled_black"
+                     data-text="continue_with"
+                     data-size="large"
+                     data-logo_alignment="left"
+                     data-width="320"></div>
+            </div>
+
+            <p class="legal">
+                By continuing you agree to our
+                <a href="/terms" target="_blank">Terms</a> and
+                <a href="/privacy" target="_blank">Privacy Policy</a>.
+            </p>
         </div>
     </section>
 </div>
 
 <script>
 let mode = "login";
+let captchaToken = "";
+
+function onCaptchaOk(token){ captchaToken = token; }
+function onCaptchaExpired(){ captchaToken = ""; }
 
 function switchTab(m, btn){
     mode = m;
     document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById("submit-btn").innerHTML = m === "login"
+    const submitBtn = document.getElementById("submit-btn");
+    submitBtn.innerHTML = m === "login"
         ? '<i class="fa-solid fa-right-to-bracket"></i> Sign In'
         : '<i class="fa-solid fa-user-plus"></i> Create Account';
     document.getElementById("confirm-field").style.display = m === "register" ? "block" : "none";
@@ -281,7 +324,13 @@ async function submitForm(e){
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
     const err = document.getElementById("err");
+    const btn = document.getElementById("submit-btn");
     err.innerText = "";
+
+    if(!captchaToken){
+        err.innerText = "⚠️ Please complete the CAPTCHA first.";
+        return;
+    }
 
     if(mode === "register"){
         const confirm = document.getElementById("confirm").value;
@@ -291,17 +340,18 @@ async function submitForm(e){
         }
     }
 
+    btn.disabled = true;
     try{
         const r = await fetch("/api/auth/" + mode, {
             method:"POST", headers:{"Content-Type":"application/json"},
-            body: JSON.stringify({username, password})
+            body: JSON.stringify({username, password, captcha: captchaToken})
         });
         const d = await r.json();
         if(d.ok){
             if(mode === "register"){
                 const r2 = await fetch("/api/auth/login", {
                     method:"POST", headers:{"Content-Type":"application/json"},
-                    body: JSON.stringify({username, password})
+                    body: JSON.stringify({username, password, captcha: captchaToken})
                 });
                 const d2 = await r2.json();
                 if(d2.ok){ location.href = "/dashboard"; return; }
@@ -310,7 +360,34 @@ async function submitForm(e){
             }
         }
         err.innerText = d.error || "Failed";
-    }catch(ex){ err.innerText = "Network error"; }
+        if(window.turnstile) turnstile.reset();
+        captchaToken = "";
+    }catch(ex){
+        err.innerText = "Network error";
+        if(window.turnstile) turnstile.reset();
+        captchaToken = "";
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function onGoogleCredential(response){
+    const err = document.getElementById("err");
+    err.innerText = "";
+    try{
+        const r = await fetch("/api/auth/google", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ credential: response.credential })
+        });
+        const d = await r.json();
+        if(d.ok){
+            location.href = "/dashboard";
+        } else {
+            err.innerText = d.error || "Google sign-in failed";
+        }
+    }catch(ex){
+        err.innerText = "Network error";
+    }
 }
 
 (function(){
