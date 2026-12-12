@@ -118,8 +118,12 @@ NEW_MATCH_DELAY = 0.0
 MAX_CONCURRENT_MATCHES = int(os.environ.get('BR_MAX_PARALLEL_MATCHES', '0') or 0)  # 0 = unlimited parallel
 MAX_BOT_ACCOUNTS = int(os.environ.get('BR_MAX_ACCOUNTS', '0') or 0)  # 0 = semua akun di accounts.json (high parallel)
 SQUAD_PARALLEL = str(os.environ.get('BR_SQUAD_PARALLEL', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
-MAX_MATCH_DURATION = 900
-MATCH_IDLE_TIMEOUT = 15.0
+# ===== v5: TURNOVER CEPAT (slot match cepet dibebasin) =====
+MATCH_MAX_DURATION = float(os.environ.get('BR_MATCH_MAX_DURATION', '180') or 180)   # hard cap per match
+MATCH_COUNT_MIN_SECONDS = float(os.environ.get('BR_MATCH_COUNT_MIN', '30') or 30)  # >= ini + startup terkirim = match sah
+MAX_MATCH_DURATION = MATCH_MAX_DURATION
+MATCH_IDLE_TIMEOUT = float(os.environ.get('BR_MATCH_IDLE', '12') or 12)
+MATCH_CODE_DEDUP_TTL = float(os.environ.get('BR_MATCH_CODE_TTL', '300') or 300)
 EXP_REFRESH_INTERVAL = 30.0
 EXP_REFRESH_AFTER_MATCH_DELAY = 4.0
 MAX_CONSECUTIVE_PARSE_FAILURES = 5
@@ -130,11 +134,11 @@ ANTI_AFK_MIN_INTERVAL = 1.8
 ANTI_AFK_MAX_INTERVAL = 3.5
 MATCH_SEARCH_TIMEOUT = float(os.environ.get('BR_SEARCH_TIMEOUT', '20') or 20)
 MATCH_WATCHDOG_CHECK = float(os.environ.get('BR_WATCHDOG_CHECK', '1.0') or 1.0)
-REGION_ROTATION_LIST = ['ID', 'SG', 'TH', 'MY', 'VN', 'PH', "BD", "IND"]
-ROTATE_REGION_ALWAYS = True     # ROTASI REGION OFF — tiap akun stay di region-nya sendiri
+REGION_ROTATION_LIST = ['ID', 'SG', 'TH', 'MY', 'VN', 'PH']
+ROTATE_REGION_ALWAYS = False     # ROTASI REGION OFF — tiap akun stay di region-nya sendiri
 FORCE_REGION = str(os.environ.get('BR_FORCE_REGION', '') or '').strip().upper()  # opsional, misal 'ID' = semua akun nyari di region itu
-SEARCH_RESEND_EVERY = float(os.environ.get('BR_RESEND_EVERY', '3.0') or 3.0)   # 队内重发 ready/start 间隔
-TEAM_WAIT_TIMEOUT = float(os.environ.get('BR_TEAM_WAIT', '10') or 10)           # 组队阶段硬等待上限
+SEARCH_RESEND_EVERY = float(os.environ.get('BR_RESEND_EVERY', '2.0') or 2.0)   # 队内重发 ready/start 间隔
+TEAM_WAIT_TIMEOUT = float(os.environ.get('BR_TEAM_WAIT', '5') or 5)           # 组队阶段硬等待上限
 SEARCH_TIMEOUTS_BEFORE_RELOGIN = 8   # 连续几次搜不到才刷会话（relogin mahal, jangan sering）
 SOFT_SEARCH_RESTART = str(os.environ.get('BR_SOFT_RESTART', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')  # timeout -> requeue tanpa bongkar team
 REGION_ROTATE_EVERY_N = 1
@@ -144,10 +148,19 @@ EFF_MAX_SEARCH_ATTEMPTS = MAX_SEARCH_ATTEMPTS if MAX_SEARCH_ATTEMPTS > 0 else ma
 # 不等队友凑齐：队友还没上线就先开搜，剩下的下一轮再进来（省掉最要命的那几秒）
 PARTIAL_SQUAD_START = str(os.environ.get('BR_PARTIAL_SQUAD', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
 MIN_SQUAD_SIZE = max(1, int(os.environ.get('BR_MIN_SQUAD', '1') or 1))
-SQUAD_FORM_DEADLINE = float(os.environ.get('BR_SQUAD_FORM_DEADLINE', '2.5') or 2.5)   # 等队友最多这么久
-SQUAD_FORM_HARD_TIMEOUT = float(os.environ.get('BR_SQUAD_HARD_TIMEOUT', '12') or 12)  # 一个人都没有才真正重建
-QUEUE_HOLD_CYCLES = max(0, int(os.environ.get('BR_QUEUE_HOLD', '1') or 1))  # 排队没结果先补 ready 保住位置，别急着重发 start_match
+SQUAD_FORM_DEADLINE = float(os.environ.get('BR_SQUAD_FORM_DEADLINE', '1.0') or 1.0)   # 等队友最多这么久
+SQUAD_FORM_HARD_TIMEOUT = float(os.environ.get('BR_SQUAD_HARD_TIMEOUT', '8') or 8)  # 一个人都没有才真正重建
+QUEUE_HOLD_CYCLES = max(0, int(os.environ.get('BR_QUEUE_HOLD', '2') or 2))  # 排队没结果先补 ready 保住位置，别急着重发 start_match
 START_MATCH_RESEND_EVERY = float(os.environ.get('BR_START_RESEND', '0') or 0)  # 0 = start_match 每周期只发一次；>0 = 每隔 N 秒补发（只在服务端确实需要时开）
+# ===== v5: HIGH-PARALLEL MATCH ENGINE =====
+KEEP_LINK_AFTER_MATCH = str(os.environ.get('BR_KEEP_LINK', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')  # match ketemu: jangan bongkar TCP, langsung cari tiket berikutnya
+TARGET_MATCHES_PER_SQUAD = max(0, int(os.environ.get('BR_TARGET_MATCHES', '100') or 100))  # target match per squad (0 = off)
+SQUAD_MATCH_LOG_EVERY = max(1, int(os.environ.get('BR_SQUAD_LOG_EVERY', '10') or 10))
+LEADER_MISS_GRACE = float(os.environ.get('BR_LEADER_GRACE', '2.0') or 2.0)  # leader hilang > ini -> elect leader baru
+UDP_KA_INTERVAL = float(os.environ.get('BR_UDP_KA', '6.0') or 6.0)          # keepalive UDP per match
+UDP_TICK2000_INTERVAL = float(os.environ.get('BR_UDP_TICK2000', '1.85') or 1.85)
+MOVE_TICK_MAX = float(os.environ.get('BR_MOVE_TICK_MAX', '0.45') or 0.45)  # plafon interval gerak saat match numpuk
+UDP_SCHED_MAX_SLEEP = 0.25
 SAFE_PLAY_MODE = True
 BYPASS_TIMING_JITTER = True
 BYPASS_PACKET_JITTER = True
@@ -175,16 +188,16 @@ PING_REAL_IP = '103.109.214.211'
 FALLBACK_UID = ''
 FALLBACK_PASSWORD = ''
 TEAM_MODE = str(os.environ.get('BR_TEAM_MODE', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
-TEAM_SIZE = 4
-TEAM_BOTS = 4
+TEAM_SIZE = max(1, min(4, int(os.environ.get('BR_SQUAD_SIZE', '4') or 4)))
+TEAM_BOTS = TEAM_SIZE
 USER_GAME_UID = ''
 CLAN_ID = ''
 AUTO_JOIN_CLAN = False
 TEAM_PEER_WAIT_TIMEOUT = 2.0
 TEAM_CREATE_WAIT = 0.1
 TEAM_INVITE_CYCLE_WAIT = 0.1
-TEAM_INVITE_MAX_TIME = float(os.environ.get('BR_INVITE_MAX_TIME', '2.5') or 2.5)
-TEAM_HEARTBEAT_INTERVAL = 0.5
+TEAM_INVITE_MAX_TIME = float(os.environ.get('BR_INVITE_MAX_TIME', '1.0') or 1.0)
+TEAM_HEARTBEAT_INTERVAL = 1.0
 TEAM_IDLE_ITERS_TEAM = 600
 TEAM_MEMBER_START_DELAY = 0.05
 TEAM_FINAL_WAIT = 0.05
@@ -534,11 +547,33 @@ def optimize_tcp_socket(sock):
         pass
 
 def optimize_udp_socket(sock):
+    # v5: buffer gede + reuse + low-delay, biar ratusan match paralel ga drop paket
+    for opt in ((socket.SOL_SOCKET, socket.SO_RCVBUF, 4194304),
+                (socket.SOL_SOCKET, socket.SO_SNDBUF, 1048576),
+                (socket.SOL_SOCKET, getattr(socket, 'SO_REUSEADDR', 2), 1)):
+        try:
+            sock.setsockopt(opt[0], opt[1], opt[2])
+        except Exception:
+            pass
+    _reuseport = getattr(socket, 'SO_REUSEPORT', None)
+    if _reuseport is not None:
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, _reuseport, 1)
+        except Exception:
+            pass
     try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 262144)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 262144)
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_TOS, 16)
     except Exception:
         pass
+    try:
+        sock.setblocking(False)
+    except Exception:
+        pass
+    if sys.platform == 'win32':
+        try:
+            sock.ioctl(getattr(socket, 'SIO_UDP_CONNRESET', 0x9800000C), False)
+        except Exception:
+            pass
 headers = {'User-Agent': 'UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)', 'Accept': '*/*', 'Accept-Encoding': 'deflate, gzip', 'Content-Type': 'application/x-www-form-urlencoded', 'X-Unity-Version': '2018.4.12f1', 'X-GA-SV': '1791861029', 'X-GA': 'v1 1', 'ReleaseVersion': 'OB55'}
 AES_KEY = b'Yg&tc%DEuh6%Zc^8'
 AES_IV = b'6oyZDr22E3ychjM%'
@@ -658,6 +693,43 @@ async def _get_match_count(uid):
 async def _get_total_match_count():
     async with _match_counter_lock:
         return sum(_match_counters.values())
+
+# ===== v5: counter match per squad + auto-elect leader hidup =====
+_SQUAD_MATCH_TOTAL: Dict[str, int] = {}
+_SQUAD_TARGET_LOGGED: set = set()
+
+def _bump_squad_matches(group_id=None) -> int:
+    g = str(group_id or 'default')
+    n = _SQUAD_MATCH_TOTAL.get(g, 0) + 1
+    _SQUAD_MATCH_TOTAL[g] = n
+    if TARGET_MATCHES_PER_SQUAD > 0 and n % SQUAD_MATCH_LOG_EVERY == 0:
+        print_success(f'[SQUAD {g}] {n} match (target {TARGET_MATCHES_PER_SQUAD})')
+    if TARGET_MATCHES_PER_SQUAD > 0 and n >= TARGET_MATCHES_PER_SQUAD and g not in _SQUAD_TARGET_LOGGED:
+        _SQUAD_TARGET_LOGGED.add(g)
+        print_success(f'[SQUAD {g}] TARGET {TARGET_MATCHES_PER_SQUAD} match tercapai - engine lanjut jalan')
+    return n
+
+def _elect_live_leader(ts: dict) -> Optional[str]:
+    peers = ts.get('peers') or {}
+    cur = ts.get('leader_uid')
+    if cur and cur in peers:
+        ts['leader_miss_since'] = None
+        return cur
+    if not peers:
+        return cur
+    now = time.time()
+    t0 = ts.get('leader_miss_since')
+    if t0 is None:
+        ts['leader_miss_since'] = now
+        return cur
+    if now - t0 < LEADER_MISS_GRACE:
+        return cur
+    new = min(peers.keys())
+    ts['fixed_leader'] = new
+    ts['leader_uid'] = new
+    ts['leader_miss_since'] = None
+    print_warning(f'[SQUAD] leader {cur} offline >{LEADER_MISS_GRACE:.0f}s -> leader baru {new}')
+    return new
 
 def _new_team_state():
     return {'peers': {}, 'known_uids': set(), 'fixed_leader': None, 'leader_uid': None, 'team_code': None, 'pk_code': None, 'searching': False, 'search_started_at': None, 'epoch': 0, 'consecutive_search_timeouts': 0, 'target_size': TEAM_SIZE, 'queue_holds': 0, 'members': set(), 'confirmed_members': set(), 'last_accept': {}, 'ready_event': None, 'members_lock': asyncio.Lock(), 'lock': asyncio.Lock()}
@@ -1997,25 +2069,27 @@ async def reply_for(frame, key, mask, ack_key=104, ping_key=109, hello_key=91, a
 _PROC_T0 = time.monotonic()
 
 async def keepalive_ping(sock, ip, port, key_bytes, mask, stop_event):
+    # v5: dipindah ke scheduler global (tick sinkron, tanpa task per match)
     nr = _sync_layouts_from_mask(mask)[1]
     ping_keys = [102, 109, 105, 108, 107, 110, 111, 112]
-    loop = asyncio.get_running_loop()
-    i = 0
-    while not stop_event.is_set():
-        pk = ping_keys[i % len(ping_keys)]
+    st = {'i': 0}
+    addr = (ip, port)
+
+    def _tick(_now):
+        pk = ping_keys[st['i'] % len(ping_keys)]
+        st['i'] += 1
         counter = (int((time.monotonic() - _PROC_T0) * 1000) + 120000) & 4294967295
         pkt = _sync_build_packet(pk, nr, 0, 3, None, 0, struct.pack('<I', counter) + b'\x00\x00', key_bytes, encrypted=False)
-        try:
-            res = _udp_send(loop, sock, pkt, (ip, port))
-            if res is not None:
-                await res
-        except Exception:
-            pass
-        i += 1
-        try:
-            await asyncio.wait_for(stop_event.wait(), timeout=bypass_packet_jitter(3.0, 0.4))
-        except asyncio.TimeoutError:
-            pass
+        _udp_send_now(sock, pkt, addr)
+
+    sub = _udp_sched.add(_tick, UDP_KA_INTERVAL, 'keepalive')
+    try:
+        await stop_event.wait()
+    except asyncio.CancelledError:
+        pass
+    finally:
+        _udp_sched.remove(sub)
+
 
 def _sync_try_header(buf, layout, k, v80):
     off = 2
@@ -2453,15 +2527,93 @@ class MoveState:
 _LIVE_UDP_GAMES = 0
 _UDP_NEEDED_CMDS = frozenset((1, 2, 3, 100, 101, 103, 107, MSG_PLAYER_STATE_SYNC))
 
+# =====================================================================
+# v5 HIGH-PARALLEL UDP ENGINE
+# Dulu: tiap match punya 3 task async terpisah yang sleep sendiri-sendiri
+#       (wait_for tiap tick). 300 match = ~900 timer/detik -> event loop
+#       tersendat, paket telat, match dianggap idle, slot ga keburu kebuka.
+# Sekarang: SATU scheduler global, tick sinkron, kirim langsung ke transport.
+# =====================================================================
+class _UDPScheduler:
+    __slots__ = ('subs', 'task', 'seq', 'ticks', 'sent')
+
+    def __init__(self):
+        self.subs = {}
+        self.task = None
+        self.seq = 0
+        self.ticks = 0
+        self.sent = 0
+
+    def add(self, fn, interval, name='') -> int:
+        self.seq += 1
+        k = self.seq
+        now = time.monotonic()
+        iv = interval() if callable(interval) else interval
+        self.subs[k] = {'fn': fn, 'interval': interval,
+                        'due': now + random.uniform(0.0, max(0.02, float(iv) or 0.02)),
+                        'name': name, 'errs': 0}
+        self._ensure_task()
+        return k
+
+    def remove(self, k) -> None:
+        self.subs.pop(k, None)
+
+    def _ensure_task(self) -> None:
+        if self.subs and (self.task is None or self.task.done()):
+            try:
+                self.task = asyncio.get_running_loop().create_task(self._loop())
+            except RuntimeError:
+                self.task = None
+
+    async def _loop(self):
+        while self.subs:
+            now = time.monotonic()
+            soonest = now + UDP_SCHED_MAX_SLEEP
+            for k, s in list(self.subs.items()):
+                due = s['due']
+                if due > now:
+                    if due < soonest:
+                        soonest = due
+                    continue
+                try:
+                    iv = s['interval']() if callable(s['interval']) else s['interval']
+                    s['due'] = now + max(0.02, float(iv) or 0.02)
+                    s['fn'](now)
+                    s['errs'] = 0
+                    self.sent += 1
+                except Exception:
+                    s['errs'] += 1
+                    s['due'] = now + 0.5
+                    if s['errs'] >= 25:
+                        self.subs.pop(k, None)
+                if s['due'] < soonest:
+                    soonest = s['due']
+            self.ticks += 1
+            delay = soonest - time.monotonic()
+            if delay < 0.002:
+                delay = 0.002
+            elif delay > UDP_SCHED_MAX_SLEEP:
+                delay = UDP_SCHED_MAX_SLEEP
+            await asyncio.sleep(delay)
+
+_udp_sched = _UDPScheduler()
+
+def _udp_send_now(sock_or_transport, data, addr) -> bool:
+    try:
+        sock_or_transport.sendto(data, addr)
+        return True
+    except (BlockingIOError, InterruptedError):
+        return False
+    except Exception:
+        return False
+
 def _adaptive_move_interval() -> float:
     n = _LIVE_UDP_GAMES
-    if _IS_LOW_CORE_ENV:
-        if n <= 14:
-            return AUTO_MOVE_TICK_INTERVAL
-        return min(0.36, AUTO_MOVE_TICK_INTERVAL + (n - 14) * 0.005)
-    if n <= 24:
-        return AUTO_MOVE_TICK_INTERVAL
-    return min(0.22, AUTO_MOVE_TICK_INTERVAL + max(0, n - 64) * 0.001)
+    base = AUTO_MOVE_TICK_INTERVAL
+    if n <= 16:
+        return base
+    scale = 0.004 if _IS_LOW_CORE_ENV else 0.0012
+    return min(MOVE_TICK_MAX, base + (n - 16) * scale)
 
 def _sync_build_player_state_sync_2001(key_bytes, mask, msg_key, slot, pos, stick, move_input, vel, physx_state, physx_pose, facing, net_tick, counter_ms, ack_order=None):
     body = bytearray()
@@ -2492,81 +2644,79 @@ async def build_player_state_sync_2001(key_bytes, mask, msg_key, slot, pos, stic
     return _sync_build_player_state_sync_2001(key_bytes, mask, msg_key, slot, pos, stick, move_input, vel, physx_state, physx_pose, facing, net_tick, counter_ms, ack_order=ack_order)
 
 async def phase_tick_2000_worker(sock, ip, port, key_bytes, mask, state, stop_event):
-    loop = asyncio.get_running_loop()
+    # v5: scheduler global, kirim sinkron
     nr = _sync_layouts_from_mask(mask)[1]
-    tick_val = 60
-    prev_physx = None
+    addr = (ip, port)
+    st = {'tick': 60, 'prev': None}
+
+    def _tick(_now):
+        if state.slot is None:
+            return
+        cur_px = state.server_physx_state
+        if st['prev'] is not None and st['prev'] != cur_px and (cur_px in (3, 4)):
+            st['tick'] = 60
+        st['prev'] = cur_px
+        st['tick'] += 60
+        body = _sync_uleb_encode(st['tick'])
+        ack_ord = None
+        if state.pending_ack is not None:
+            ack_ord, state.pending_ack = (state.pending_ack, None)
+        flags = 4 if ack_ord is not None else 0
+        k = key_bytes[0]
+        v80 = (k << 8 | k) & 65535
+        hdr = bytearray([random.choice(AUTO_MOVE_MSG_KEYS) & 255, 0])
+        hdr += _sync_encode_header(nr, 0, 2000, None, flags, len(body), k, v80)
+        if ack_ord is not None:
+            a = ((int(ack_ord) & 65535) ^ v80) & 65535
+            hdr += bytes([a & 255, a >> 8, k])
+        pkt = bytearray(hdr) + body
+        pkt[1] = _sync_crc7_buff(0, memoryview(pkt)[2:]) & 127
+        _udp_send_now(sock, bytes(pkt), addr)
+
+    sub = _udp_sched.add(_tick, lambda: bypass_packet_jitter(UDP_TICK2000_INTERVAL, 0.15), 'tick2000')
     try:
-        while not stop_event.is_set():
-            if state.slot is not None:
-                cur_px = state.server_physx_state
-                if prev_physx is not None and prev_physx != cur_px and (cur_px in (3, 4)):
-                    tick_val = 60
-                prev_physx = cur_px
-                tick_val += 60
-                body = _sync_uleb_encode(tick_val)
-                ack_ord = None
-                if state.pending_ack is not None:
-                    ack_ord, state.pending_ack = (state.pending_ack, None)
-                flags = 4 if ack_ord is not None else 0
-                k = key_bytes[0]
-                v80 = (k << 8 | k) & 65535
-                hdr = bytearray([random.choice(AUTO_MOVE_MSG_KEYS) & 255, 0])
-                hdr += _sync_encode_header(nr, 0, 2000, None, flags, len(body), k, v80)
-                if ack_ord is not None:
-                    a = ((int(ack_ord) & 65535) ^ v80) & 65535
-                    hdr += bytes([a & 255, a >> 8, k])
-                pkt = bytearray(hdr) + body
-                pkt[1] = _sync_crc7_buff(0, memoryview(pkt)[2:]) & 127
-                try:
-                    res = _udp_send(loop, sock, bytes(pkt), (ip, port))
-                    if res is not None:
-                        await res
-                except Exception:
-                    pass
-            try:
-                await asyncio.wait_for(stop_event.wait(), timeout=bypass_packet_jitter(1.85, 0.15))
-                return
-            except asyncio.TimeoutError:
-                pass
+        await stop_event.wait()
     except asyncio.CancelledError:
         pass
+    finally:
+        _udp_sched.remove(sub)
+
 
 async def auto_move_loop(sock, ip, port, key_bytes, mask, state, stop_event, label=''):
-    loop = asyncio.get_running_loop()
+    # v5: scheduler global. Logika gerak sama, cuma cara nunggunya yang beda
+    #     (dulu wait_for tiap tick, sekarang due-time di satu loop).
+    addr = (ip, port)
+    st = {'pos': None, 'seen': -1, 'heading': 0.0, 'anchor': None, 'target': None,
+          'target_at': 0.0, 'last_send': 0.0, 'last_warn': time.time() + AUTO_MOVE_SPAWN_TIMEOUT}
 
-    async def wait(seconds):
-        try:
-            await asyncio.wait_for(stop_event.wait(), timeout=seconds)
-            return True
-        except asyncio.TimeoutError:
-            return False
-    next_report = time.time() + AUTO_MOVE_SPAWN_TIMEOUT
-    while state.slot is None or state.server_pos is None:
-        if time.time() > next_report and DEBUG_TEAM_PACKETS:
-            print_warning(f'[MOVE]{label} waiting own-state: {state.diagnostics()}')
-            next_report = time.time() + AUTO_MOVE_SPAWN_TIMEOUT
-        if await wait(0.15):
+    def _tick(now_mono):
+        wall = time.time()
+        if state.slot is None or state.server_pos is None:
+            if wall > st['last_warn']:
+                st['last_warn'] = wall + AUTO_MOVE_SPAWN_TIMEOUT
+                if DEBUG_TEAM_PACKETS:
+                    print_warning(f'[MOVE]{label} waiting own-state: {state.diagnostics()}')
             return
-    pos = list(state.server_pos)
-    seen_seq = state.server_update_seq
-    heading = random.uniform(-math.pi, math.pi)
-    anchor = list(pos)
-    target = None
-    target_set_at = 0.0
-    last_send = time.time()
-    while not stop_event.is_set():
-        now = time.time()
-        dt_ms = max(10.0, (now - last_send) * 1000.0)
-        last_send = now
-        if state.server_update_seq != seen_seq and state.server_pos:
-            seen_seq = state.server_update_seq
+        if st['pos'] is None:
+            st['pos'] = list(state.server_pos)
+            st['seen'] = state.server_update_seq
+            st['heading'] = random.uniform(-math.pi, math.pi)
+            st['anchor'] = list(st['pos'])
+            st['last_send'] = wall
+            return
+        pos = st['pos']
+        dt_ms = max(10.0, (wall - (st['last_send'] or wall)) * 1000.0)
+        st['last_send'] = wall
+        if state.server_update_seq != st['seen'] and state.server_pos:
+            st['seen'] = state.server_update_seq
             sx, sy, sz = state.server_pos
             if (state.server_physx_state or 0) != 0 or math.hypot(sx - pos[0], sz - pos[2]) > 800.0 or abs(sy - pos[1]) > 300.0:
                 pos = [sx, sy, sz]
+                st['pos'] = pos
                 if (state.server_physx_state or 0) == 0:
-                    anchor = list(pos)
+                    st['anchor'] = list(pos)
         px_state = int(state.server_physx_state or 0)
+        heading = st['heading']
         ux, uz = (math.sin(heading), math.cos(heading))
         stick = (round(ux * 100), 0.0, round(uz * 100))
         if px_state != 0:
@@ -2574,16 +2724,20 @@ async def auto_move_loop(sock, ip, port, key_bytes, mask, state, stop_event, lab
             vel = (0, int(state.server_vel_y or 0), 0)
             pose = 5 if px_state == 4 else 0
             heading += random.uniform(-0.08, 0.08)
+            st['heading'] = heading
         else:
-            if target is None or now - target_set_at > 8.0:
+            target = st['target']
+            if target is None or wall - st['target_at'] > 8.0:
                 ang = random.uniform(-math.pi, math.pi)
                 dist = random.uniform(400.0, AUTO_MOVE_RADIUS)
+                anchor = st['anchor'] or pos
                 target = (anchor[0] + math.sin(ang) * dist, pos[1], anchor[2] + math.cos(ang) * dist)
-                target_set_at = now
+                st['target'] = target
+                st['target_at'] = wall
             dx = target[0] - pos[0]
             dz = target[2] - pos[2]
             if math.hypot(dx, dz) < 120.0:
-                target = None
+                st['target'] = None
                 move_input = (0, 0)
                 vel = (0, 0, 0)
                 pose = 0
@@ -2592,6 +2746,7 @@ async def auto_move_loop(sock, ip, port, key_bytes, mask, state, stop_event, lab
                 diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
                 max_turn = math.radians(AUTO_MOVE_TURN_PER_TICK)
                 heading += max(-max_turn, min(max_turn, diff))
+                st['heading'] = heading
                 ux, uz = (math.sin(heading), math.cos(heading))
                 stick = (ux * 100, 0.0, uz * 100)
                 move_input = (stick[0], stick[2])
@@ -2607,15 +2762,20 @@ async def auto_move_loop(sock, ip, port, key_bytes, mask, state, stop_event, lab
         if state.pending_ack is not None:
             ack, state.pending_ack = (state.pending_ack, None)
         try:
-            pkt = _sync_build_player_state_sync_2001(key_bytes, mask, random.choice(AUTO_MOVE_MSG_KEYS), state.slot, pos, stick, move_input, vel, px_state, pose, facing, max(10, min(1000, rtt)), int((now - state.session_start) * 1000), ack_order=ack)
-            res = _udp_send(loop, sock, pkt, (ip, port))
-            if res is not None:
-                await res
+            pkt = _sync_build_player_state_sync_2001(key_bytes, mask, random.choice(AUTO_MOVE_MSG_KEYS), state.slot, pos, stick, move_input, vel, px_state, pose, facing, max(10, min(1000, rtt)), int((wall - state.session_start) * 1000), ack_order=ack)
+            _udp_send_now(sock, pkt, addr)
         except Exception as e:
             if DEBUG_TEAM_PACKETS:
                 print_warning(f'[MOVE]{label} send err: {e}')
-        if await wait(bypass_packet_jitter(_adaptive_move_interval(), 0.2)):
-            return
+
+    sub = _udp_sched.add(_tick, _adaptive_move_interval, 'move')
+    try:
+        await stop_event.wait()
+    except asyncio.CancelledError:
+        pass
+    finally:
+        _udp_sched.remove(sub)
+
 
 class _MatchUDPProtocol(asyncio.DatagramProtocol):
     def __init__(self, on_pkt, on_err):
@@ -2791,6 +2951,10 @@ async def play_game(server_ip_port, thunder, sharma, udp_key, match_code, accoun
         while not local_closed:
             now = time.time()
             if now - t0 > MAX_MATCH_DURATION:
+                # v5: match kelamaan -> hitung kalau udah lewat batas minimum, slot langsung dibebasin
+                if thunder_sent and (now - t0) >= MATCH_COUNT_MIN_SECONDS:
+                    completed = True
+                    print_success(f'[MATCH #{match_index}] cap {int(now - t0)}s -> dihitung + slot dibebasin')
                 break
             if bot_state.is_paused(stat_uid):
                 break
@@ -2837,6 +3001,23 @@ async def play_game(server_ip_port, thunder, sharma, udp_key, match_code, accoun
         return f'match #{match_index} error'
     finally:
         _LIVE_UDP_GAMES = max(0, _LIVE_UDP_GAMES - 1)
+        # v5: stop dulu (sub scheduler dicabut), baru socket ditutup
+        anti_stop.set()
+        move_stop.set()
+        ping_stop.set()
+        _to_cancel = [t for t in (anti_task, move_task, tick_task, ping_task) if t and (not t.done())]
+        for t in _to_cancel:
+            t.cancel()
+        if _to_cancel:
+            try:
+                await asyncio.gather(*_to_cancel, return_exceptions=True)
+            except Exception:
+                pass
+        if transport is not None:
+            try:
+                transport.close()
+            except Exception:
+                pass
         if completed:
             try:
                 bot_state.increment_match(stat_uid)
@@ -2847,22 +3028,6 @@ async def play_game(server_ip_port, thunder, sharma, udp_key, match_code, accoun
                     asyncio.create_task(on_match_complete())
                 except Exception:
                     pass
-        if transport is not None:
-            try:
-                transport.close()
-            except Exception:
-                pass
-        anti_stop.set()
-        move_stop.set()
-        ping_stop.set()
-        _to_cancel = [t for t in (anti_task, move_task, tick_task, ping_task) if t and not t.done()]
-        for t in _to_cancel:
-            t.cancel()
-        if _to_cancel:
-            try:
-                await asyncio.gather(*_to_cancel, return_exceptions=True)
-            except Exception:
-                pass
         rem = await _dec_match(stat_uid)
         _cap_txt = f'{rem}/{MAX_CONCURRENT_MATCHES}' if MAX_CONCURRENT_MATCHES > 0 else f'{rem} live'
         if completed:
@@ -3323,6 +3488,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
         addrs = '202.81.106.94:39699'
     ip, port = addrs.split(':')
     play_matches: List[asyncio.Task] = []
+    recent_match_codes: Dict[str, float] = {}
     no_response_count = 0
     search_attempts = 0
     last_start_time = 0.0
@@ -3371,6 +3537,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
             wait_log_at = time.time()
             form_started_at = time.time()
             while _team_active['flag']:
+                _elect_live_leader(ts)
                 if bot_state.is_paused(uid_str) or ts.get('epoch') != my_epoch:
                     return
                 async with ts['lock']:
@@ -3634,6 +3801,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
         try:
             await asyncio.sleep(TEAM_READY_DELAY + TEAM_MEMBER_START_DELAY)
             while _team_active['flag'] and ts.get('epoch') == my_epoch:
+                _elect_live_leader(ts)
                 async with ts['lock']:
                     is_ldr = ts['leader_uid'] == uid_str
                 _am = await _get_match_count(uid_str)
@@ -3662,7 +3830,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                         await asyncio.sleep(0.05)
                         continue
                     now_m = time.time()
-                    if not ts.get('searching') and last_ready_sent_at == 0.0 or now_m - last_ready_sent_at >= SEARCH_RESEND_EVERY:
+                    if (not ts.get('searching') and last_ready_sent_at == 0.0) or now_m - last_ready_sent_at >= SEARCH_RESEND_EVERY:
                         if _writer_ref['w'] and (not _writer_ref['w'].is_closing()):
                             try:
                                 rdy = ready_for_game(int(my_id), current_key, current_iv, region=account_region)
@@ -3803,10 +3971,9 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                     my_epoch = int(ts.get('epoch', 0))
                     ts['peers'][uid_str] = {'writer': writer, 'data': current_account_data, 'key': current_key, 'iv': current_iv}
                     ts.setdefault('known_uids', set()).add(uid_str)
-                    if len(ts['known_uids']) >= TEAM_BOTS:
+                    if not ts.get('fixed_leader') and len(ts['known_uids']) >= TEAM_BOTS:
                         ts['fixed_leader'] = min(ts['known_uids'])
-                        ts['leader_uid'] = ts['fixed_leader']
-                    elif ts.get('fixed_leader'):
+                    if ts.get('fixed_leader'):
                         ts['leader_uid'] = ts['fixed_leader']
                     elif ts['leader_uid'] is None or uid_str < str(ts['leader_uid']):
                         ts['leader_uid'] = uid_str
@@ -4069,6 +4236,16 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                             if '5' in res and 'data' in res['5']:
                                 block_val = res['5']['data'].get('1', {}).get('data')
                             effective = match_account_id or account_id or 'BD_BOT'
+                            if match_code is not None and str(match_code):
+                                _mkey = str(match_code)
+                                _seen_at = recent_match_codes.get(_mkey, 0.0)
+                                if _seen_at and time.time() - _seen_at < MATCH_CODE_DEDUP_TTL:
+                                    print_info(f'[DUP] tiket match {_mkey} masih aktif -> skip, cari tiket baru')
+                                    continue
+                                recent_match_codes[_mkey] = time.time()
+                                if len(recent_match_codes) > 256:
+                                    for _old in sorted(recent_match_codes, key=recent_match_codes.get)[:128]:
+                                        recent_match_codes.pop(_old, None)
                             if token and udp_key and match_code and server_ip_port:
                                 try:
                                     async with ts['lock']:
@@ -4099,7 +4276,49 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                 except Exception:
                                     pass
                                 _mcap = f'{active_now}/{MAX_CONCURRENT_MATCHES}' if MAX_CONCURRENT_MATCHES > 0 else f'{active_now} live'
-                                print_success(f'[MATCH FOUND] {uid_str} ({current_search_region}) -> {server_ip_port} | Match #{match_index} ({_mcap}) · Instant reconnect')
+                                _sq_n = _bump_squad_matches(group_id)
+                                print_success(f'[MATCH FOUND] {uid_str} ({current_search_region}) -> {server_ip_port} | Match #{match_index} ({_mcap}) · squad {group_id or "default"}: {_sq_n}')
+                                if KEEP_LINK_AFTER_MATCH and writer and (not writer.is_closing()):
+                                    # v5: TCP jangan dibongkar. Team dibentuk ulang di koneksi yang sama,
+                                    #     jadi ga ada handshake/hello/relogin per match.
+                                    for tk in (team_coord_task, member_trigger_task):
+                                        if tk and (not tk.done()):
+                                            tk.cancel()
+                                    team_coord_task = None
+                                    member_trigger_task = None
+                                    try:
+                                        recv_buf.clear()
+                                    except Exception:
+                                        pass
+                                    async with ts['lock']:
+                                        my_epoch = int(ts.get('epoch', 0))
+                                        ts['searching'] = False
+                                        ts['search_started_at'] = None
+                                        ts['team_code'] = None
+                                        ts['pk_code'] = None
+                                        ts['queue_holds'] = 0
+                                        ts['consecutive_search_timeouts'] = 0
+                                        ts['target_size'] = TEAM_SIZE
+                                        ts['members'] = set()
+                                        ts['confirmed_members'] = set()
+                                        ts['last_accept'] = {}
+                                        ts['peers'][uid_str] = {'writer': writer, 'data': current_account_data, 'key': current_key, 'iv': current_iv}
+                                    _search_started_at['t'] = None
+                                    consecutive_parse_failures = 0
+                                    no_response_count = 0
+                                    _fresh_t = asyncio.get_running_loop().time()
+                                    connection_start_time = _fresh_t
+                                    last_watchdog_check = _fresh_t
+                                    conn_opened_at = time.time()
+                                    _team_active['flag'] = True
+                                    if TEAM_MODE:
+                                        team_coord_task = asyncio.create_task(_team_coordinator(my_epoch))
+                                        member_trigger_task = asyncio.create_task(_member_match_trigger(my_epoch))
+                                    else:
+                                        await start_game_battle_royale(current_search_region, client_version, writer, current_key, current_iv)
+                                        _search_started_at['t'] = _fresh_t
+                                    await asyncio.sleep(NEW_MATCH_DELAY)
+                                    continue
                                 async with ts['lock']:
                                     ts['peers'].pop(uid_str, None)
                                 await _team_member_leave(uid_str, ts=ts)
@@ -4709,6 +4928,15 @@ async def main():
     if _accs:
         _squads = max(1, (len(_accs) + _squad_sz - 1) // _squad_sz)
         print_success(f'[PARALLEL] {len(_accs)} akun aktif · {_squads} squad x {_squad_sz} bot · max match/akun: ' + ('unlimited' if MAX_CONCURRENT_MATCHES <= 0 else str(MAX_CONCURRENT_MATCHES)) + f' · rotasi region: {"ON" if ROTATE_REGION_ALWAYS else "OFF"}')
+        print_success(f'[V5] keep-link: {"ON" if KEEP_LINK_AFTER_MATCH else "OFF"} · udp-sched: 1 loop · target/squad: {TARGET_MATCHES_PER_SQUAD} · match cap {int(MATCH_MAX_DURATION)}s · idle {MATCH_IDLE_TIMEOUT}s · squad {TEAM_SIZE}')
+        try:
+            import resource as _res
+            _soft, _hard = _res.getrlimit(_res.RLIMIT_NOFILE)
+            _fd_need = max(1024, len(_accs) * 40)
+            if _soft < _fd_need:
+                print_warning(f'[FD] ulimit -n={_soft} < perkiraan butuh {_fd_need} untuk match paralel. Sebelum jalan: ulimit -n 65535')
+        except Exception:
+            pass
         print_success(f'[FAST-MATCH] search {int(MATCH_SEARCH_TIMEOUT)}s · watchdog {MATCH_WATCHDOG_CHECK}s · hold queue x{QUEUE_HOLD_CYCLES} · partial squad: {"ON" if PARTIAL_SQUAD_START else "OFF"} (min {MIN_SQUAD_SIZE}) · squad form {SQUAD_FORM_DEADLINE}s · invite {TEAM_INVITE_MAX_TIME}s · region: {FORCE_REGION or "per-akun"}')
 
     async def on_account_added(data):
