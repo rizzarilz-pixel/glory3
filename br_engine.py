@@ -116,6 +116,8 @@ TOKEN_CACHE_TTL = 21600
 START_MATCH_INTERVAL = 0.03
 NEW_MATCH_DELAY = 0.0
 MAX_CONCURRENT_MATCHES = int(os.environ.get('BR_MAX_PARALLEL_MATCHES', '0') or 0)  # 0 = unlimited parallel
+MAX_BOT_ACCOUNTS = int(os.environ.get('BR_MAX_ACCOUNTS', '0') or 0)  # 0 = semua akun di accounts.json (high parallel)
+SQUAD_PARALLEL = str(os.environ.get('BR_SQUAD_PARALLEL', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
 MAX_MATCH_DURATION = 900
 MATCH_IDLE_TIMEOUT = 15.0
 EXP_REFRESH_INTERVAL = 30.0
@@ -126,15 +128,26 @@ BR_MODE_ID = 1
 BR_MAP_ID = 1
 ANTI_AFK_MIN_INTERVAL = 1.8
 ANTI_AFK_MAX_INTERVAL = 3.5
-MATCH_SEARCH_TIMEOUT = 22.0
-MATCH_WATCHDOG_CHECK = 3.0
-REGION_ROTATION_LIST = ['ID', 'SG', 'TH', 'MY', 'VN', 'PH']
-ROTATE_REGION_ALWAYS = True      # 每 REGION_ROTATE_EVERY_N 次重连就换区，抢人多的池
-SEARCH_RESEND_EVERY = 6.0        # 队伍内重发 ready/start 的间隔（原 12s）
-TEAM_WAIT_TIMEOUT = 20.0         # 凑不齐 4 人的等待上限（原 75s）
-SEARCH_TIMEOUTS_BEFORE_RELOGIN = 3   # 连续几次搜不到才刷会话
+MATCH_SEARCH_TIMEOUT = float(os.environ.get('BR_SEARCH_TIMEOUT', '20') or 20)
+MATCH_WATCHDOG_CHECK = float(os.environ.get('BR_WATCHDOG_CHECK', '1.0') or 1.0)
+REGION_ROTATION_LIST = ['ID', 'SG', 'TH', 'MY', 'VN', 'PH', "BD", "IND"]
+ROTATE_REGION_ALWAYS = True     # ROTASI REGION OFF — tiap akun stay di region-nya sendiri
+FORCE_REGION = str(os.environ.get('BR_FORCE_REGION', '') or '').strip().upper()  # opsional, misal 'ID' = semua akun nyari di region itu
+SEARCH_RESEND_EVERY = float(os.environ.get('BR_RESEND_EVERY', '3.0') or 3.0)   # 队内重发 ready/start 间隔
+TEAM_WAIT_TIMEOUT = float(os.environ.get('BR_TEAM_WAIT', '10') or 10)           # 组队阶段硬等待上限
+SEARCH_TIMEOUTS_BEFORE_RELOGIN = 8   # 连续几次搜不到才刷会话（relogin mahal, jangan sering）
+SOFT_SEARCH_RESTART = str(os.environ.get('BR_SOFT_RESTART', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')  # timeout -> requeue tanpa bongkar team
 REGION_ROTATE_EVERY_N = 1
-MAX_SEARCH_ATTEMPTS = 8
+MAX_SEARCH_ATTEMPTS = int(os.environ.get('BR_MAX_SEARCH_ATTEMPTS', '0') or 0)  # 0 = auto（按 timeout/watchdog 算，不会比 timeout 先触发）
+EFF_MAX_SEARCH_ATTEMPTS = MAX_SEARCH_ATTEMPTS if MAX_SEARCH_ATTEMPTS > 0 else max(10, int(MATCH_SEARCH_TIMEOUT / max(0.25, MATCH_WATCHDOG_CHECK)) + 5)
+# ===== FAST MATCH (v4) =====
+# 不等队友凑齐：队友还没上线就先开搜，剩下的下一轮再进来（省掉最要命的那几秒）
+PARTIAL_SQUAD_START = str(os.environ.get('BR_PARTIAL_SQUAD', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
+MIN_SQUAD_SIZE = max(1, int(os.environ.get('BR_MIN_SQUAD', '1') or 1))
+SQUAD_FORM_DEADLINE = float(os.environ.get('BR_SQUAD_FORM_DEADLINE', '2.5') or 2.5)   # 等队友最多这么久
+SQUAD_FORM_HARD_TIMEOUT = float(os.environ.get('BR_SQUAD_HARD_TIMEOUT', '12') or 12)  # 一个人都没有才真正重建
+QUEUE_HOLD_CYCLES = max(0, int(os.environ.get('BR_QUEUE_HOLD', '1') or 1))  # 排队没结果先补 ready 保住位置，别急着重发 start_match
+START_MATCH_RESEND_EVERY = float(os.environ.get('BR_START_RESEND', '0') or 0)  # 0 = start_match 每周期只发一次；>0 = 每隔 N 秒补发（只在服务端确实需要时开）
 SAFE_PLAY_MODE = True
 BYPASS_TIMING_JITTER = True
 BYPASS_PACKET_JITTER = True
@@ -161,18 +174,18 @@ PING_URL = 'https://loginbp.ppmainecoonghj.com/Ping'
 PING_REAL_IP = '103.109.214.211'
 FALLBACK_UID = ''
 FALLBACK_PASSWORD = ''
-TEAM_MODE = True
+TEAM_MODE = str(os.environ.get('BR_TEAM_MODE', '1') or '1').strip().lower() not in ('0', 'false', 'no', 'off')
 TEAM_SIZE = 4
 TEAM_BOTS = 4
 USER_GAME_UID = ''
 CLAN_ID = ''
 AUTO_JOIN_CLAN = False
-TEAM_PEER_WAIT_TIMEOUT = 4.0
+TEAM_PEER_WAIT_TIMEOUT = 2.0
 TEAM_CREATE_WAIT = 0.1
 TEAM_INVITE_CYCLE_WAIT = 0.1
-TEAM_INVITE_MAX_TIME = 10.0
+TEAM_INVITE_MAX_TIME = float(os.environ.get('BR_INVITE_MAX_TIME', '2.5') or 2.5)
 TEAM_HEARTBEAT_INTERVAL = 0.5
-TEAM_IDLE_ITERS_TEAM = 340
+TEAM_IDLE_ITERS_TEAM = 600
 TEAM_MEMBER_START_DELAY = 0.05
 TEAM_FINAL_WAIT = 0.05
 TEAM_READY_DELAY = 0.05
@@ -647,7 +660,7 @@ async def _get_total_match_count():
         return sum(_match_counters.values())
 
 def _new_team_state():
-    return {'peers': {}, 'known_uids': set(), 'fixed_leader': None, 'leader_uid': None, 'team_code': None, 'pk_code': None, 'searching': False, 'search_started_at': None, 'epoch': 0, 'consecutive_search_timeouts': 0, 'members': set(), 'confirmed_members': set(), 'last_accept': {}, 'ready_event': None, 'members_lock': asyncio.Lock(), 'lock': asyncio.Lock()}
+    return {'peers': {}, 'known_uids': set(), 'fixed_leader': None, 'leader_uid': None, 'team_code': None, 'pk_code': None, 'searching': False, 'search_started_at': None, 'epoch': 0, 'consecutive_search_timeouts': 0, 'target_size': TEAM_SIZE, 'queue_holds': 0, 'members': set(), 'confirmed_members': set(), 'last_accept': {}, 'ready_event': None, 'members_lock': asyncio.Lock(), 'lock': asyncio.Lock()}
 
 async def _trigger_squad_restart(ts: dict, reason: str='Squad restart'):
     async with ts['lock']:
@@ -3303,6 +3316,8 @@ async def _close_writer_fast(writer):
 
 async def functional_battle_royale(addrs, starter_packet, account_region, client_version, key, iv, account_id='', account_data=None, account_level=2, max_reconnects=10, group_id=None):
     ts = _get_team_state(group_id)
+    if FORCE_REGION:
+        account_region = FORCE_REGION
     reconnects = 0
     if not addrs or ':' not in str(addrs):
         addrs = '202.81.106.94:39699'
@@ -3354,6 +3369,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
     async def _team_coordinator(my_epoch: int):
         try:
             wait_log_at = time.time()
+            form_started_at = time.time()
             while _team_active['flag']:
                 if bot_state.is_paused(uid_str) or ts.get('epoch') != my_epoch:
                     return
@@ -3361,16 +3377,18 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                     n = len(ts['peers'])
                     is_leader = ts['leader_uid'] == uid_str
                 if is_leader and n >= TEAM_BOTS:
-                    await asyncio.sleep(0.02)
-                    async with ts['lock']:
-                        n = len(ts['peers'])
-                        is_leader = ts['leader_uid'] == uid_str
-                    if is_leader and n >= TEAM_BOTS:
-                        break
-                elif is_leader and time.time() - wait_log_at >= 15.0:
-                    print_info(f'[SQUAD] Waiting for full squad ({n}/{TEAM_BOTS} online) before creating team...')
+                    break
+                _waited = time.time() - form_started_at
+                if is_leader and PARTIAL_SQUAD_START and n >= MIN_SQUAD_SIZE and _waited >= SQUAD_FORM_DEADLINE:
+                    print_warning(f'[SQUAD] Squad {n}/{TEAM_BOTS} online, sudah nunggu {_waited:.1f}s -> langsung cari match (sisanya nyusul)')
+                    break
+                if is_leader and _waited >= SQUAD_FORM_HARD_TIMEOUT:
+                    await _trigger_squad_restart(ts, f'Squad form >{int(SQUAD_FORM_HARD_TIMEOUT)}s ({n}/{TEAM_BOTS} online) -> restart')
+                    return
+                if is_leader and time.time() - wait_log_at >= 10.0:
+                    print_info(f'[SQUAD] Waiting for squad members ({n}/{TEAM_BOTS} online)...')
                     wait_log_at = time.time()
-                await asyncio.sleep(0.02 if is_leader else 0.05)
+                await asyncio.sleep(0.01 if is_leader else 0.05)
             if not _team_active['flag'] or ts.get('epoch') != my_epoch:
                 return
             hold_logged = False
@@ -3407,10 +3425,13 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 return
             async with ts['lock']:
                 n = len(ts['peers'])
-                if ts['leader_uid'] != uid_str or n < TEAM_BOTS:
+                if ts['leader_uid'] != uid_str or n < MIN_SQUAD_SIZE:
                     return
+                _squad_target = max(MIN_SQUAD_SIZE, min(TEAM_SIZE, n))
+                ts['target_size'] = _squad_target
+                ts['queue_holds'] = 0
             await asyncio.sleep(TEAM_READY_DELAY)
-            print_info(f'[SQUAD] Forming team ({n}/{TEAM_BOTS} online) · Leader: {uid_str}')
+            print_info(f'[SQUAD] Forming team ({n}/{TEAM_BOTS} online · target {_squad_target}) · Leader: {uid_str}')
             async with ts['lock']:
                 ts['team_code'] = None
                 ts['pk_code'] = None
@@ -3434,8 +3455,8 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                     await _team_member_join(uid_str, ts=ts, confirmed=True)
             except Exception as e:
                 print_error(f'[SQUAD] create_team error: {e}')
-            _cw_deadline = time.time() + 1.0
-            await asyncio.sleep(0.15)
+            _cw_deadline = time.time() + 0.6
+            await asyncio.sleep(0.05)
             while time.time() < _cw_deadline:
                 if not _team_active['flag'] or ts.get('epoch') != my_epoch:
                     break
@@ -3467,8 +3488,8 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 if not _team_active['flag'] or ts.get('epoch') != my_epoch or bot_state.is_paused(uid_str):
                     break
                 cnt = await _team_member_count(ts=ts)
-                if cnt >= TEAM_SIZE:
-                    print_success(f'[SQUAD] Full team ({cnt}/{TEAM_SIZE}) ready!')
+                if cnt >= _squad_target:
+                    print_success(f'[SQUAD] Team ready ({cnt}/{_squad_target}) -> start search ASAP')
                     break
                 async with ts['lock']:
                     live_peers = dict(ts['peers'])
@@ -3502,7 +3523,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                             print_warning(f'[SQUAD] invite err: {e}')
                     await asyncio.sleep(0.02)
                 if sent_any and (cycle == 1 or cycle % 4 == 0):
-                    print_info(f'[SQUAD] Sent invites -> {cnt}/{TEAM_SIZE} joined (cycle #{cycle})')
+                    print_info(f'[SQUAD] Sent invites -> {cnt}/{_squad_target} joined (cycle #{cycle})')
                 try:
                     await asyncio.wait_for(ready_ev.wait(), timeout=TEAM_INVITE_CYCLE_WAIT)
                 except asyncio.TimeoutError:
@@ -3516,10 +3537,14 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 await asyncio.gather(hb_task, return_exceptions=True)
             except Exception:
                 pass
-            if final_cnt < TEAM_SIZE:
-                if _team_active['flag'] and ts.get('epoch') == my_epoch:
-                    await _trigger_squad_restart(ts, f'Incomplete squad ({final_cnt}/{TEAM_SIZE}) -> auto-rebuilding team')
-                return
+            if final_cnt < _squad_target:
+                if PARTIAL_SQUAD_START and final_cnt >= MIN_SQUAD_SIZE:
+                    async with ts['lock']:
+                        ts['target_size'] = max(MIN_SQUAD_SIZE, final_cnt)
+                    print_warning(f'[SQUAD] Team {final_cnt}/{_squad_target} — kurang {_squad_target - final_cnt}, start anyway (no rebuild)')
+                elif _team_active['flag'] and ts.get('epoch') == my_epoch:
+                    await _trigger_squad_restart(ts, f'Incomplete squad ({final_cnt}/{_squad_target}) -> auto-rebuilding team')
+                    return
             await asyncio.sleep(TEAM_FINAL_WAIT)
             search_logged = False
             incomplete_since = None
@@ -3537,18 +3562,30 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                     async with ts['lock']:
                         if ts['leader_uid'] != uid_str:
                             break
+                    _tgt_now = int(ts.get('target_size') or TEAM_SIZE)
                     _tcnt = await _team_member_count(ts=ts)
-                    if _tcnt < TEAM_SIZE:
-                        if incomplete_since is None:
-                            incomplete_since = time.time()
-                        elif time.time() - incomplete_since >= 2.0:
-                            await _trigger_squad_restart(ts, f'Member dropped ({_tcnt}/{TEAM_SIZE}) -> auto-rebuilding team')
-                            break
-                        await asyncio.sleep(0.15)
-                        continue
+                    if _tcnt < _tgt_now:
+                        if PARTIAL_SQUAD_START and _tcnt >= MIN_SQUAD_SIZE:
+                            async with ts['lock']:
+                                ts['target_size'] = _tgt_now = _tcnt
+                            print_warning(f'[SQUAD] Member drop -> lanjut {_tcnt} orang, no rebuild')
+                            incomplete_since = None
+                        else:
+                            if incomplete_since is None:
+                                incomplete_since = time.time()
+                            elif time.time() - incomplete_since >= 2.0:
+                                await _trigger_squad_restart(ts, f'Member dropped ({_tcnt}/{_tgt_now}) -> auto-rebuilding team')
+                                break
+                            await asyncio.sleep(0.1)
+                            continue
                     incomplete_since = None
                     now_t = time.time()
-                    if not ts.get('searching') or now_t - last_start_sent_at >= SEARCH_RESEND_EVERY:
+                    _search_live = bool(ts.get('searching')) and ts.get('search_started_at') is not None
+                    if _search_live and START_MATCH_RESEND_EVERY > 0 and now_t - last_start_sent_at >= START_MATCH_RESEND_EVERY:
+                        _search_live = False
+                    if not _search_live:
+                        # PENTING: start_match cuma dikirim SEKALI per siklus.
+                        # Dulu dikirim ulang tiap 3-12s -> tiap kali dianggap request baru, antrean ke-reset, match gak pernah ketemu.
                         oid = current_account_data.get('account_id', own_id_num) if current_account_data else own_id_num
                         try:
                             rdy = ready_for_game(int(oid), current_key, current_iv, region=account_region)
@@ -3558,8 +3595,8 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                         except Exception as e:
                             if DEBUG_TEAM_PACKETS:
                                 print_warning(f'[SQUAD] ready err: {e}')
-                        await asyncio.sleep(0.15)
-                        if await _team_member_count(ts=ts) < TEAM_SIZE:
+                        await asyncio.sleep(0.02)
+                        if await _team_member_count(ts=ts) < _tgt_now:
                             continue
                         sm = start_match_team(int(oid), current_key, current_iv, region=account_region)
                         if _writer_ref['w'] and (not _writer_ref['w'].is_closing()):
@@ -3571,10 +3608,11 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                 _search_started_at['t'] = now_s
                             async with ts['lock']:
                                 ts['searching'] = True
+                                ts['queue_holds'] = 0
                                 if ts.get('search_started_at') is None:
                                     ts['search_started_at'] = now_s
                             if not search_logged:
-                                print_info(f'[SEARCH] Searching BR Ranked match ({current_search_region}, 4/4 squad, {int(MATCH_SEARCH_TIMEOUT)}s timeout)...')
+                                print_info(f'[SEARCH] Searching BR Ranked match ({current_search_region}, {_tcnt}/{_tgt_now} squad, {int(MATCH_SEARCH_TIMEOUT)}s timeout)...')
                                 search_logged = True
                             try:
                                 for _puid in list(ts['peers'].keys()):
@@ -3586,7 +3624,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 except Exception as e:
                     if DEBUG_TEAM_PACKETS:
                         print_warning(f'[SQUAD] start err: {e}')
-                await asyncio.sleep(0.15)
+                await asyncio.sleep(0.05)
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -3612,16 +3650,16 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                         break
                     async with ts['lock']:
                         if ts['leader_uid'] == uid_str:
-                            await asyncio.sleep(0.12)
+                            await asyncio.sleep(0.05)
                             continue
                     if MAX_CONCURRENT_MATCHES > 0 and await _get_match_count(uid_str) >= MAX_CONCURRENT_MATCHES:
                         _search_started_at['t'] = None
                         last_ready_sent_at = 0.0
                         await asyncio.sleep(0.12)
                         continue
-                    if await _team_member_count(ts=ts) < TEAM_SIZE:
+                    if await _team_member_count(ts=ts) < int(ts.get('target_size') or TEAM_SIZE):
                         last_ready_sent_at = 0.0
-                        await asyncio.sleep(0.12)
+                        await asyncio.sleep(0.05)
                         continue
                     now_m = time.time()
                     if not ts.get('searching') and last_ready_sent_at == 0.0 or now_m - last_ready_sent_at >= SEARCH_RESEND_EVERY:
@@ -3642,7 +3680,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                     print_warning(f'[SQUAD] member ready err: {e}')
                 except Exception:
                     pass
-                await asyncio.sleep(0.12)
+                await asyncio.sleep(0.05)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -3754,14 +3792,13 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                 last_watchdog_check = connection_start_time
                 _search_started_at['t'] = None
                 search_attempts = 0
-                if ROTATE_REGION_ALWAYS and reconnect_count_total > 0 and reconnect_count_total % REGION_ROTATE_EVERY_N == 0:
+                if ROTATE_REGION_ALWAYS and REGION_ROTATE_EVERY_N > 0 and reconnect_count_total > 0 and reconnect_count_total % REGION_ROTATE_EVERY_N == 0:
                     region_index = (region_index + 1) % len(REGION_ROTATION_LIST)
                     current_search_region = REGION_ROTATION_LIST[region_index]
                     print_warning(f'[REGION ROTATE] {uid_str} -> {current_search_region}')
-                elif account_region:
-                    current_search_region = str(account_region).upper()
                 else:
-                    current_search_region = REGION_ROTATION_LIST[region_index]
+                    # ROTASI OFF: akun dikunci di region-nya sendiri (region akun / region awal)
+                    current_search_region = str(account_region or current_search_region or 'BD').upper()
                 async with ts['lock']:
                     my_epoch = int(ts.get('epoch', 0))
                     ts['peers'][uid_str] = {'writer': writer, 'data': current_account_data, 'key': current_key, 'iv': current_iv}
@@ -3831,7 +3868,9 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                         no_response_count = 0
                         continue
                     holding_max = MAX_CONCURRENT_MATCHES > 0 and active >= MAX_CONCURRENT_MATCHES
-                    forming_team = TEAM_MODE and await _team_member_count(ts=ts) < TEAM_SIZE
+                    _tgt_size = int(ts.get('target_size') or TEAM_SIZE) if TEAM_MODE else TEAM_SIZE
+                    _tcnt_now = await _team_member_count(ts=ts) if TEAM_MODE else TEAM_SIZE
+                    forming_team = TEAM_MODE and _tcnt_now < _tgt_size
                     if TEAM_MODE and (not forming_team) and ts.get('searching') and (_search_started_at['t'] is None):
                         _search_started_at['t'] = ts.get('search_started_at') or asyncio.get_running_loop().time()
                     if holding_max:
@@ -3860,7 +3899,7 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                     break
                         except Exception:
                             pass
-                    waiting_peers = TEAM_MODE and len(ts['peers']) < TEAM_BOTS
+                    waiting_peers = TEAM_MODE and len(ts['peers']) < _tgt_size and (now - connection_start_time) < (SQUAD_FORM_DEADLINE + 4.0)
                     if holding_max or any_peer_holding or waiting_peers:
                         connection_start_time = now
                         last_watchdog_check = now
@@ -3876,9 +3915,33 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                         s_start = ts.get('search_started_at') if TEAM_MODE and ts.get('searching') else _search_started_at['t']
                         sd = now - s_start if s_start is not None else 0.0
                         is_leader_now = not TEAM_MODE or ts.get('leader_uid') == uid_str
-                        if sd >= MATCH_SEARCH_TIMEOUT and is_leader_now:
+                        _holds = int(ts.get('queue_holds', 0)) if (TEAM_MODE and is_leader_now) else 0
+                        _search_deadline = MATCH_SEARCH_TIMEOUT * (1 + max(0, min(_holds, QUEUE_HOLD_CYCLES)))
+                        if sd >= MATCH_SEARCH_TIMEOUT and is_leader_now and _holds == 0:
                             print_info(f'[SEARCH] Still searching {int(sd)}s / {int(MATCH_SEARCH_TIMEOUT)}s...')
-                        if is_leader_now and (sd >= MATCH_SEARCH_TIMEOUT or search_attempts >= MAX_SEARCH_ATTEMPTS) or (not is_leader_now and sd >= MATCH_SEARCH_TIMEOUT + 5.0):
+                        if TEAM_MODE and _holds < QUEUE_HOLD_CYCLES and sd >= _search_deadline and is_leader_now and SOFT_SEARCH_RESTART:
+                            # 还在排队、只是还没轮到你：只补发 ready 保住位置，千万别重发 start_match（重发 = 重新排队）
+                            _hold_ok = False
+                            try:
+                                _hoid = int(current_account_data.get('account_id')) if current_account_data and current_account_data.get('account_id') else int(uid_str)
+                            except Exception:
+                                _hoid = None
+                            if _hoid and _writer_ref['w'] and (not _writer_ref['w'].is_closing()):
+                                try:
+                                    _writer_ref['w'].write(ready_for_game(_hoid, current_key, current_iv, region=account_region))
+                                    await _writer_ref['w'].drain()
+                                    _hold_ok = True
+                                except Exception:
+                                    _hold_ok = False
+                            if _hold_ok:
+                                async with ts['lock']:
+                                    ts['queue_holds'] = _holds + 1
+                                    ts['search_started_at'] = now
+                                _search_started_at['t'] = now
+                                search_attempts = 0
+                                print_info(f'[SEARCH] {int(sd)}s belum nemu match -> tahan antrean (#{_holds + 1}/{QUEUE_HOLD_CYCLES}), posisi queue dijaga')
+                                continue
+                        if is_leader_now and (sd >= _search_deadline or search_attempts >= EFF_MAX_SEARCH_ATTEMPTS) or (not is_leader_now and sd >= _search_deadline + 3.0):
                             async with ts['lock']:
                                 ts['consecutive_search_timeouts'] = int(ts.get('consecutive_search_timeouts', 0)) + 1
                                 c_timeouts = ts['consecutive_search_timeouts']
@@ -3897,6 +3960,34 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                                             cache_invalidate(str(_ck))
                                 await _trigger_squad_restart(ts, f'No match in {int(MATCH_SEARCH_TIMEOUT)}s x{c_timeouts} -> refreshing session')
                                 raise ConnectionError('Cache expired')
+                            if SOFT_SEARCH_RESTART and TEAM_MODE and is_leader_now and _writer_ref['w'] and (not _writer_ref['w'].is_closing()):
+                                _oid = None
+                                try:
+                                    _oid = int(current_account_data.get('account_id')) if current_account_data and current_account_data.get('account_id') else int(uid_str)
+                                except Exception:
+                                    _oid = None
+                                _soft_ok = False
+                                try:
+                                    if _oid:
+                                        _writer_ref['w'].write(ready_for_game(_oid, current_key, current_iv, region=account_region))
+                                        await _writer_ref['w'].drain()
+                                        await asyncio.sleep(0.08)
+                                        _writer_ref['w'].write(start_match_team(_oid, current_key, current_iv, region=account_region))
+                                        await _writer_ref['w'].drain()
+                                        _soft_ok = True
+                                except Exception:
+                                    _soft_ok = False
+                                if _soft_ok:
+                                    async with ts['lock']:
+                                        ts['searching'] = True
+                                        ts['search_started_at'] = now
+                                        ts['queue_holds'] = 0
+                                    _search_started_at['t'] = now
+                                    search_attempts = 0
+                                    last_watchdog_check = now
+                                    if c_timeouts <= 2 or c_timeouts % 3 == 0:
+                                        print_info(f'[SEARCH] {int(sd)}s no match -> re-queue (team kept, streak #{c_timeouts})')
+                                    continue
                             await _trigger_squad_restart(ts, f'No match in {int(MATCH_SEARCH_TIMEOUT)}s -> restarting search')
                             raise ConnectionError('Search timeout 90s - restart')
                     try:
@@ -3926,11 +4017,16 @@ async def functional_battle_royale(addrs, starter_packet, account_region, client
                     if hex_data.startswith('0300') and 10 < pl < 30:
                         continue
                     if hex_data.startswith('0300') and pl >= 150:
-                        print_success(f'[MATCH FOUND] {uid_str} ({current_search_region}) -> connecting UDP...')
+                        try:
+                            _sd_found = asyncio.get_running_loop().time() - _search_started_at['t'] if _search_started_at['t'] is not None else 0.0
+                        except Exception:
+                            _sd_found = 0.0
+                        print_success(f'[MATCH FOUND] {uid_str} ({current_search_region}) setelah {_sd_found:.1f}s -> connecting UDP...')
                         async with ts['lock']:
                             ts['searching'] = False
                             ts['search_started_at'] = None
                             ts['consecutive_search_timeouts'] = 0
+                            ts['queue_holds'] = 0
                         _search_started_at['t'] = None
                         for tk in (team_coord_task, member_trigger_task):
                             if tk and (not tk.done()):
@@ -4532,7 +4628,7 @@ async def account_loop_guest(uid, password, region_override=None, clan_override=
             print_error(f'Error {uid}: {e}, retry 1.5s')
             await asyncio.sleep(1.5)
 
-async def account_loop_token(token):
+async def account_loop_token(token, group_id=None):
     label = token[:10]
     while True:
         try:
@@ -4542,7 +4638,7 @@ async def account_loop_token(token):
                 await asyncio.sleep(2)
                 continue
             acc_id = str(ad['account_id'])
-            await run_account_worker(ad, acc_id)
+            await run_account_worker(ad, acc_id, group_id=group_id)
             await asyncio.sleep(0.15)
         except asyncio.CancelledError:
             print_warning(f'Token {label} stopped')
@@ -4606,17 +4702,26 @@ async def main():
             print_success(f'[GEN] {_gen}/{_need} accounts save hue')
         except Exception as _ge:
             print_warning(f'[GEN] fail: {_ge}')
-    _accs = load_accounts()[:TEAM_BOTS]
+    _accs = load_accounts()
+    if MAX_BOT_ACCOUNTS > 0:
+        _accs = _accs[:MAX_BOT_ACCOUNTS]
+    _squad_sz = max(1, int(TEAM_BOTS or 4))
+    if _accs:
+        _squads = max(1, (len(_accs) + _squad_sz - 1) // _squad_sz)
+        print_success(f'[PARALLEL] {len(_accs)} akun aktif · {_squads} squad x {_squad_sz} bot · max match/akun: ' + ('unlimited' if MAX_CONCURRENT_MATCHES <= 0 else str(MAX_CONCURRENT_MATCHES)) + f' · rotasi region: {"ON" if ROTATE_REGION_ALWAYS else "OFF"}')
+        print_success(f'[FAST-MATCH] search {int(MATCH_SEARCH_TIMEOUT)}s · watchdog {MATCH_WATCHDOG_CHECK}s · hold queue x{QUEUE_HOLD_CYCLES} · partial squad: {"ON" if PARTIAL_SQUAD_START else "OFF"} (min {MIN_SQUAD_SIZE}) · squad form {SQUAD_FORM_DEADLINE}s · invite {TEAM_INVITE_MAX_TIME}s · region: {FORCE_REGION or "per-akun"}')
 
     async def on_account_added(data):
         if 'token' in data and data['token']:
             t = str(data['token']).strip()
-            task = asyncio.create_task(account_loop_token(t))
+            _g = f'squad{len(bot_state.account_workers) // _squad_sz}' if (TEAM_MODE and SQUAD_PARALLEL) else None
+            task = asyncio.create_task(account_loop_token(t, group_id=_g))
             bot_state.account_workers[t[:10]] = task
         elif 'uid' in data and 'password' in data:
             u = str(data['uid']).strip()
             p = str(data['password']).strip()
-            task = asyncio.create_task(account_loop_guest(u, p))
+            _g = f'squad{len(bot_state.account_workers) // _squad_sz}' if (TEAM_MODE and SQUAD_PARALLEL) else None
+            task = asyncio.create_task(account_loop_guest(u, p, group_id=_g))
             bot_state.account_workers[u] = task
 
     async def on_refresh_account(uid):
@@ -4628,13 +4733,14 @@ async def main():
         pass
     if not _accs:
         print_warning(f'No accounts in {ACCOUNTS_FILE}.')
-    for acc in _accs:
+    for _idx, acc in enumerate(_accs):
+        _gid = f'squad{_idx // _squad_sz}' if (TEAM_MODE and SQUAD_PARALLEL) else None
         if acc.get('token'):
-            t = asyncio.create_task(account_loop_token(acc['token']))
+            t = asyncio.create_task(account_loop_token(acc['token'], group_id=_gid))
             bot_state.account_workers[acc['token'][:10]] = t
         elif acc.get('uid') and acc.get('password'):
             u = str(acc['uid'])
-            t = asyncio.create_task(account_loop_guest(u, acc['password']))
+            t = asyncio.create_task(account_loop_guest(u, acc['password'], group_id=_gid))
             bot_state.account_workers[u] = t
     try:
         while True:
