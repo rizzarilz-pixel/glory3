@@ -2698,7 +2698,7 @@ async def api_account_restart(request):
 
 
 # User Auth APIs
-async def api_register2(request):
+async def api_register(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
@@ -2718,7 +2718,7 @@ async def api_register2(request):
     return aiohttp.web.json_response({"ok": True})
 
 
-async def api_login2(request):
+async def api_login(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
@@ -2756,7 +2756,7 @@ async def _verify_turnstile(token, remote_ip=None):
         return False
 
 
-async def api_register(request):
+async def api_register1(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
@@ -2785,7 +2785,7 @@ async def api_register(request):
     return aiohttp.web.json_response({"ok": True})
 
 
-async def api_login(request):
+async def api_login1(request):
     body = await request.json()
     u = str(body.get("username", "")).strip().lower()
     p = str(body.get("password", "")).strip()
