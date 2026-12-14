@@ -2733,7 +2733,7 @@ async def api_login2(request):
     return resp
 
 # ====== Konstanta (letakkan di atas file) ======
-TURNSTILE_SECRET  = "0x4AAAAAAGq9GdNvsKJurCMeSQHzBO_J-2s"
+TURNSTILE_SECRET  = "0x4AAAAAAGvRa1y2GVyOuUk93Jz7mQfCmkQ"
 
 async def _verify_turnstile(token, remote_ip=None):
     if not token:
