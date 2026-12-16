@@ -9,9 +9,6 @@ send_newbie, send_choose_region) now use gen.py logic.
 
 Homer / Banner / Bio auto-apply helpers added (mirrors
 "homer equip and banner.py"). Constants are filled with real values.
-
-DEBUG FULL: Semua tahap logging detail dengan prefix [DEBUG].
-VERSION: OB56 (dari old.py OB55, hanya ganti release version + debug)
 """
 
 import hmac
@@ -26,7 +23,6 @@ import os
 import sys
 import uuid
 import threading
-import traceback
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, Optional, List, Any, Tuple
@@ -44,58 +40,6 @@ try:
 except Exception:
     pass
 
-# ==================== DEBUG CONFIG ====================
-DEBUG_FULL = False
-DEBUG_RAW_BODY = True
-DEBUG_PROTO = False
-DEBUG_HEADERS = True
-DEBUG_TRACEBACK = False
-
-
-def dbg(tag: str, msg: Any = "") -> None:
-    if not DEBUG_FULL:
-        return
-    ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
-    th = threading.current_thread().name
-    print(f"[DEBUG][{ts}][{th}][{tag}] {msg}", flush=True)
-
-
-def dbg_exc(tag: str, e: Exception) -> None:
-    if not DEBUG_FULL:
-        return
-    ts = datetime.now().strftime("%H:%M:%S.%f")[:-3]
-    th = threading.current_thread().name
-    print(f"[DEBUG][{ts}][{th}][{tag}] EXCEPTION: {type(e).__name__}: {e}", flush=True)
-    if DEBUG_TRACEBACK:
-        traceback.print_exc()
-
-
-def _sanitize_headers(h: Dict[str, str]) -> Dict[str, str]:
-    out = {}
-    for k, v in h.items():
-        if k.lower() == "authorization" and isinstance(v, str):
-            if len(v) > 30:
-                out[k] = v[:20] + "...<snip>..." + v[-10:]
-            else:
-                out[k] = v
-        else:
-            out[k] = v
-    return out
-
-
-def _raw_preview(data: bytes, limit: int = 256) -> str:
-    if not data:
-        return "<empty>"
-    chunk = data[:limit]
-    hex_part = chunk.hex()
-    try:
-        ascii_part = chunk.decode("utf-8", errors="replace")
-    except Exception:
-        ascii_part = "<undecodable>"
-    more = f"... (+{len(data)-limit} bytes)" if len(data) > limit else ""
-    return f"len={len(data)} hex={hex_part}{more} | ascii={ascii_part!r}"
-
-
 # ==================== CONFIG ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
@@ -108,13 +52,13 @@ class Config:
 
     AES_KEY = bytes([0x34, 0x3E, 0x21, 0x3F, 0x44, 0x4D, 0x46, 0x2A,
                  0x34, 0x55, 0x2B, 0x3A, 0x54, 0x24, 0x2E, 0x34])
-    AES_IV  = bytes([0x74, 0x72, 0x75, 0x31, 0x2A, 0x65, 0x4E, 0x21,
+    AES_IV = bytes([0x74, 0x72, 0x75, 0x31, 0x2A, 0x65, 0x4E, 0x21,
                  0x74, 0x49, 0x43, 0x2E, 0x62, 0x7D, 0x6A, 0x7E])
-    
+
     CLIENT_SECRET = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
     APP_ID = 100067
-    RELEASE_VER = "OB56"          # OB55 -> OB56
-    GAME_VERSION = "1.132.21"     # tetap seperti old.py
+    RELEASE_VER = "OB56"
+    GAME_VERSION = "1.135.2"
     GAME_VERSION_CODE = "2019121229"
     GA_SV = "1794926872"
     UNITY_VERSION = "2018.4.12f1"
@@ -129,8 +73,7 @@ class Config:
     REGION_LANG = {
         "BD": "bn", "IND": "hi", "PK": "ur", "SG": "en", "ID": "id",
         "ME": "ar", "CIS": "ru", "TH": "th", "EU": "en", "US": "en",
-        "SAC": "es", "LK": "en", "VN": "vi", "BR": "pt", "NA": "en",
-        "SG": "pt"
+        "SAC": "es", "LK": "en", "VN": "vi", "BR": "pt", "NA": "en"
     }
 
     BRAND = "CGU"
@@ -139,22 +82,34 @@ class Config:
 
 
 # ==================== HOMER / BANNER CONSTANTS ====================
+# Nilai diambil langsung dari "homer equip and banner.py" — JANGAN diubah.
+
+# Skill ID untuk preset loadout Homer (dipakai di SelectPresetLoadout).
 _MINI_SKILL_HOMOR: int = 5506
 
+# Payload final (sudah AES-CBC encrypted) untuk ClaimAvatarProficiencyAward.
 _MINI_CLAIM_AVATAR: bytes = bytes.fromhex(
     "27 D2 78 C5 57 91 4A 29 99 12 90 FC 2D C8 F6 D2"
 )
 
+# Payload final (sudah AES-CBC encrypted) untuk ChooseHeadPic.
 _MINI_CHOOSE_PIC: bytes = bytes.fromhex(
     "9B B7 A3 17 CD 23 52 54 FE D7 1E C2 EB A1 E7 18"
 )
 
-_MINI_AUTO_BIO: str = "[b][c][ff00ae]SEWA BOT GLORY? WAWA 0831x6554x0896"
+# Teks bio (BBCode warna). Di-encrypt ulang di _mini_auto_bio.
+_MINI_AUTO_BIO: str = "[b][c][ff00ae] @CGU_TEAM"
 
+# Header standar Unity client (dipakai MajorRegister/Newbie/ChooseRegion).
 _UNITY_UA = "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)"
 
 
 def _mini_client_headers(jwt: str, surl: str, rel_ver: str) -> Dict[str, str]:
+    """
+    Bangun header standar Unity client untuk endpoint in-game.
+    Selaras dengan header yang sudah dipakai GarenaClient
+    (send_major_register / send_newbie / send_choose_region).
+    """
     host = (surl or "").replace("https://", "").replace("http://", "").split("/")[0]
     return {
         "Host": host,
@@ -172,17 +127,19 @@ def _mini_client_headers(jwt: str, surl: str, rel_ver: str) -> Dict[str, str]:
 
 
 def _mini_auto_homer(session: requests.Session, jwt: str, surl: str, rel_ver: str) -> bool:
+    """
+    Terapkan preset loadout Homer.
+    Struktur payload PERSIS dari referensi:
+      1) GiveAccountNewbieRoles  -> {1: 1}
+      2) SelectPresetLoadout     -> homer_fields (dengan skill _MINI_SKILL_HOMOR)
+    """
     if _MINI_SKILL_HOMOR is None:
-        dbg("HOMER", "Skill ID None -> skip")
         return False
     try:
         hdrs = _mini_client_headers(jwt, surl, rel_ver)
 
-        plain1 = create_proto({1: 1})
-        p1 = bytes.fromhex(encrypt_aes(plain1.hex()))
-        dbg("HOMER", f"POST {surl}/GiveAccountNewbieRoles | plain={plain1.hex()} | enc_len={len(p1)}")
-        if DEBUG_HEADERS:
-            dbg("HOMER", f"Headers={_sanitize_headers(hdrs)}")
+        # 1) GiveAccountNewbieRoles
+        p1 = bytes.fromhex(encrypt_aes(create_proto({1: 1}).hex()))
         r1 = session.post(
             f"{surl}/GiveAccountNewbieRoles",
             headers=hdrs,
@@ -190,9 +147,9 @@ def _mini_auto_homer(session: requests.Session, jwt: str, surl: str, rel_ver: st
             timeout=8,
             verify=False,
         )
-        dbg("HOMER", f"GiveAccountNewbieRoles -> status={r1.status_code} | body={_raw_preview(r1.content)}")
         time.sleep(0.1)
 
+        # 2) SelectPresetLoadout dengan skill Homor
         homer_fields = {
             1: {1: 102000037},
             2: {
@@ -212,9 +169,7 @@ def _mini_auto_homer(session: requests.Session, jwt: str, surl: str, rel_ver: st
             },
             11: 1,
         }
-        plain2 = create_proto(homer_fields)
-        p2 = bytes.fromhex(encrypt_aes(plain2.hex()))
-        dbg("HOMER", f"POST {surl}/SelectPresetLoadout | plain_len={len(plain2)} | enc_len={len(p2)}")
+        p2 = bytes.fromhex(encrypt_aes(create_proto(homer_fields).hex()))
         r2 = session.post(
             f"{surl}/SelectPresetLoadout",
             headers=hdrs,
@@ -222,22 +177,22 @@ def _mini_auto_homer(session: requests.Session, jwt: str, surl: str, rel_ver: st
             timeout=8,
             verify=False,
         )
-        dbg("HOMER", f"SelectPresetLoadout -> status={r2.status_code} | body={_raw_preview(r2.content)}")
-        ok = r1.status_code == 200 and r2.status_code == 200
-        dbg("HOMER", f"Result={ok}")
-        return ok
-    except Exception as e:
-        dbg_exc("HOMER", e)
+        return r1.status_code == 200 and r2.status_code == 200
+    except Exception:
         return False
 
 
 def _mini_auto_banner(session: requests.Session, jwt: str, surl: str, rel_ver: str) -> bool:
+    """
+    Terapkan banner (avatar proficiency + head pic).
+    _MINI_CLAIM_AVATAR dan _MINI_CHOOSE_PIC di referensi SUDAH berupa
+    payload final (AES-CBC encrypted), jadi dikirim langsung sebagai data=
+    tanpa encrypt_aes() lagi.
+    """
     if not _MINI_CLAIM_AVATAR or not _MINI_CHOOSE_PIC:
-        dbg("BANNER", "Payload kosong -> skip")
         return False
     try:
         hdrs = _mini_client_headers(jwt, surl, rel_ver)
-        dbg("BANNER", f"POST {surl}/ClaimAvatarProficiencyAward | payload_len={len(_MINI_CLAIM_AVATAR)}")
         r1 = session.post(
             f"{surl}/ClaimAvatarProficiencyAward",
             headers=hdrs,
@@ -245,9 +200,6 @@ def _mini_auto_banner(session: requests.Session, jwt: str, surl: str, rel_ver: s
             timeout=8,
             verify=False,
         )
-        dbg("BANNER", f"ClaimAvatar -> status={r1.status_code} | body={_raw_preview(r1.content)}")
-
-        dbg("BANNER", f"POST {surl}/ChooseHeadPic | payload_len={len(_MINI_CHOOSE_PIC)}")
         r2 = session.post(
             f"{surl}/ChooseHeadPic",
             headers=hdrs,
@@ -255,29 +207,27 @@ def _mini_auto_banner(session: requests.Session, jwt: str, surl: str, rel_ver: s
             timeout=8,
             verify=False,
         )
-        dbg("BANNER", f"ChooseHeadPic -> status={r2.status_code} | body={_raw_preview(r2.content)}")
-        ok = r1.status_code == 200 and r2.status_code == 200
-        dbg("BANNER", f"Result={ok}")
-        return ok
-    except Exception as e:
-        dbg_exc("BANNER", e)
+        return r1.status_code == 200 and r2.status_code == 200
+    except Exception:
         return False
 
 
 def _mini_auto_bio(session: requests.Session, jwt: str, surl: str, rel_ver: str,
                    bio_text: str = None) -> bool:
+    """
+    Update bio via UpdateSocialBasicInfo.
+    Struktur payload persis referensi: {2: 17, 8: bio_text, 9: 1}
+    lalu di-AES-CBC encrypt dengan encrypt_aes().
+    """
     text = bio_text or _MINI_AUTO_BIO
     if not text:
-        dbg("BIO", "Bio kosong -> skip")
         return False
     try:
         hdrs = _mini_client_headers(jwt, surl, rel_ver)
         hdrs["user-agent"] = _UNITY_UA
         hdrs["x-unity-version"] = Config.UNITY_VERSION
         hdrs["x-ga-sv"] = str(int(time.time()))
-        plain = create_proto({2: 17, 8: text, 9: 1})
-        p = bytes.fromhex(encrypt_aes(plain.hex()))
-        dbg("BIO", f"POST {surl}/UpdateSocialBasicInfo | plain_len={len(plain)} | enc_len={len(p)} | text={text!r}")
+        p = bytes.fromhex(encrypt_aes(create_proto({2: 17, 8: text, 9: 1}).hex()))
         r = session.post(
             f"{surl}/UpdateSocialBasicInfo",
             headers=hdrs,
@@ -285,10 +235,8 @@ def _mini_auto_bio(session: requests.Session, jwt: str, surl: str, rel_ver: str,
             timeout=8,
             verify=False,
         )
-        dbg("BIO", f"UpdateSocialBasicInfo -> status={r.status_code} | body={_raw_preview(r.content)}")
         return r.status_code == 200
-    except Exception as e:
-        dbg_exc("BIO", e)
+    except Exception:
         return False
 
 
@@ -324,11 +272,11 @@ DEVICES = [
 ]
 
 USER_AGENTS = [
-    "GarenaMSDK/4.0.44(Redmi Note 12 Pro;Android 13;bn;BD;app 1.132.21 2019121229;)",
-    "GarenaMSDK/4.0.44(Samsung SM-M135F;Android 13;bn;BD;app 1.132.21 2019121229;)",
-    "GarenaMSDK/4.0.44(Realme RMX3630;Android 12;bn;BD;app 1.132.21 2019121229;)",
-    "GarenaMSDK/4.0.44(Vivo V2149;Android 13;en;BD;app 1.132.21 2019121229;)",
-    "GarenaMSDK/4.0.44(OnePlus CPH2411;Android 13;en;BD;app 1.132.21 2019121229;)",
+    "GarenaMSDK/4.0.44(Redmi Note 12 Pro;Android 13;bn;BD;app 1.135.2 2019121229;)",
+    "GarenaMSDK/4.0.44(Samsung SM-M135F;Android 13;bn;BD;app 1.135.2 2019121229;)",
+    "GarenaMSDK/4.0.44(Realme RMX3630;Android 12;bn;BD;app 1.135.2 2019121229;)",
+    "GarenaMSDK/4.0.44(Vivo V2149;Android 13;en;BD;app 1.135.2 2019121229;)",
+    "GarenaMSDK/4.0.44(OnePlus CPH2411;Android 13;en;BD;app 1.135.2 2019121229;)",
 ]
 
 FIELD_22 = bytes.fromhex(
@@ -414,6 +362,12 @@ def decode_protobuf_dict(data: bytes) -> dict:
 
 
 def create_proto(fields: Dict[Any, Any]) -> bytes:
+    """
+    Serialize dict to protobuf.
+    NOTE: empty dict values are SKIPPED (RishuXMaJor field 102 = {} means
+    'do not send this field at all'). Empty strings are still emitted as
+    length-delimited zero-length fields.
+    """
     buf = bytearray()
     for fn in sorted(int(k) for k in fields.keys()):
         value = fields[fn] if fn in fields else fields.get(str(fn))
@@ -449,6 +403,7 @@ _FILE_LOCK = threading.Lock()
 
 
 def encrypt_aes(hex_data: str) -> str:
+    """AES-CBC encrypt a hex string, return hex string."""
     cipher = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
     return cipher.encrypt(pad(bytes.fromhex(hex_data), AES.block_size)).hex()
 
@@ -477,9 +432,8 @@ def _save_device_entry(uid_key: str, device_id: str, client_ip: str, dev_tuple: 
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(devs, f, indent=2)
             os.replace(tmp, DEVICES_FILE)
-            dbg("DEVICE", f"Saved device entry for {uid_key} -> model={model} ip={client_ip}")
-        except Exception as e:
-            dbg_exc("DEVICE", e)
+        except Exception:
+            pass
 
 
 def generate_random_name(prefix: str = "CGU") -> str:
@@ -496,7 +450,6 @@ def generate_password() -> str:
 def fetch_version_config(region: str = "BD", session: Optional[requests.Session] = None) -> Tuple[str, str, str, str, str]:
     reg = region.upper()
     if reg in _VERSION_CONFIG_CACHE:
-        dbg("VERCFG", f"Cache hit for {reg}: {_VERSION_CONFIG_CACHE[reg]}")
         return _VERSION_CONFIG_CACHE[reg]
 
     app_version = "1.134.1"
@@ -504,27 +457,23 @@ def fetch_version_config(region: str = "BD", session: Optional[requests.Session]
     try:
         ps = s.get("https://play.google.com/store/apps/details?id=com.dts.freefireth&hl=en&gl=US",
                    headers={"User-Agent": "Mozilla/5.0"}, timeout=5, verify=False)
-        dbg("VERCFG", f"PlayStore status={ps.status_code} len={len(ps.content) if ps.content else 0}")
         if ps.status_code == 200:
             matches = re.findall(r'\[\[\["(\d+\.\d+\.\d+)"\]\]', ps.text)
-            dbg("VERCFG", f"PlayStore version matches={matches[:10]}")
             if matches:
                 best = max(matches, key=lambda v: tuple(int(x) for x in v.split(".")))
                 if tuple(int(x) for x in best.split(".")) >= (1, 134, 1):
                     app_version = best
-    except Exception as e:
-        dbg_exc("VERCFG", e)
+    except Exception:
+        pass
     lang = Config.REGION_LANG.get(reg, "en")
     url = (
         f"https://version.ggwhitehawk.com/live/ver.php?version={app_version}"
         f"&lang={lang}&device=android&channel=android&appstore=googleplay"
         f"&region={reg}&whitelist_version=1.3.0&whitelist_sp_version=1.0.0"
     )
-    dbg("VERCFG", f"GET {url}")
     res = ("OB56", "1.134.21", "https://loginbp.ppmainecoonghj.com/", "https://ffmconnect.ppmainecoonghj.com", app_version)
     try:
         r = s.get(url, timeout=5, verify=False)
-        dbg("VERCFG", f"status={r.status_code} body={_raw_preview(r.content)}")
         if r.status_code == 200:
             j = r.json()
             server_url = j.get("server_url") or "https://loginbp.ppmainecoonghj.com/"
@@ -535,16 +484,14 @@ def fetch_version_config(region: str = "BD", session: Optional[requests.Session]
             if j.get("vercfg_sign"):
                 _VERCFG_SIGN_CACHE[reg] = str(j["vercfg_sign"])
             res = (latest_release, remote_version, server_url, gop_1, app_version)
-            dbg("VERCFG", f"Parsed -> release={latest_release} remote={remote_version} server={server_url} gop={gop_1} app={app_version}")
-    except Exception as e:
-        dbg_exc("VERCFG", e)
+    except Exception:
+        pass
 
     _VERSION_CONFIG_CACHE[reg] = res
     return res
 
 
 # ==================== PAYLOAD PROFILES (RishuXMaJor-style) ====================
-# PERSIS old.py — JANGAN diubah
 
 _MAJOR_LOGIN_PROFILE = {
     4:  "free fire",
@@ -752,7 +699,6 @@ def build_login_and_data_payloads(
     cipher2 = AES.new(Config.AES_KEY, AES.MODE_CBC, Config.AES_IV)
     enc_ld = cipher2.encrypt(pad(create_proto(get_login_data), AES.block_size))
 
-    dbg("PAYLOAD", f"MajorLogin enc_len={len(enc_ml)} | GetLoginData enc_len={len(enc_ld)}")
     return enc_ml, enc_ld
 
 
@@ -784,27 +730,21 @@ class GarenaClient:
             "Accept-Encoding": "gzip",
             "Authorization": f"Signature {sig}",
         }
-        dbg("REGISTER", f"POST {url} | body={body}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 r = self.session.post(url, data=body, headers=headers, timeout=15, verify=False)
-                dbg("REGISTER", f"attempt={attempt} status={r.status_code} body={_raw_preview(r.content)}")
                 if r.status_code != 200:
                     time.sleep(0.1)
                     continue
                 d = r.json()
                 if d.get("code") != 0:
-                    dbg("REGISTER", f"code={d.get('code')} msg={d.get('msg') or d.get('message')}")
                     time.sleep(0.1)
                     continue
                 uid = d.get("data", {}).get("uid")
                 if uid:
-                    dbg("REGISTER", f"OK uid={uid}")
                     return str(uid)
-            except Exception as e:
-                dbg_exc("REGISTER", e)
+            except Exception:
                 time.sleep(0.1)
-        dbg("REGISTER", "FAILED after retries")
         return None
 
     def get_token(self, uid: str, password: str, retries: int = 3) -> Optional[Dict[str, Any]]:
@@ -823,11 +763,9 @@ class GarenaClient:
             "Accept-Encoding": "gzip",
             "Connection": "Keep-Alive",
         }
-        dbg("TOKEN", f"POST {url} | uid={uid}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 r = self.session.post(url, data=payload, headers=headers, timeout=30, verify=False)
-                dbg("TOKEN", f"attempt={attempt} status={r.status_code} body={_raw_preview(r.content)}")
                 if r.status_code != 200:
                     time.sleep(0.1)
                     continue
@@ -835,12 +773,9 @@ class GarenaClient:
                 at = d.get("access_token")
                 oi = d.get("open_id")
                 if at and oi:
-                    dbg("TOKEN", f"OK open_id={oi} access_token_len={len(at)}")
                     return {"access_token": at, "open_id": oi, "platform": 4}
-            except Exception as e:
-                dbg_exc("TOKEN", e)
+            except Exception:
                 time.sleep(0.1)
-        dbg("TOKEN", "FAILED after retries")
         return None
 
     def send_major_register(self, nickname: str, access_token: str, open_id: str, region: str = "BD", retries: int = 2) -> Optional[int]:
@@ -876,30 +811,22 @@ class GarenaClient:
             "X-Unity-Version": "2018.4.12f1",
             "Content-Length": str(len(encrypted)),
         }
-        dbg("MAJOR_REG", f"POST {Config.URL_MAJOR_REGISTER} | nick={nickname} region={region} enc_len={len(encrypted)}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 r = self.session.post(Config.URL_MAJOR_REGISTER, data=encrypted, headers=headers, timeout=30, verify=False)
-                dbg("MAJOR_REG", f"attempt={attempt} status={r.status_code} body={_raw_preview(r.content)}")
                 if r.status_code != 200:
                     time.sleep(0.1)
                     continue
                 proto = decode_protobuf_dict(r.content)
-                if DEBUG_PROTO:
-                    dbg("MAJOR_REG", f"decoded proto={proto}")
                 aid = proto.get("3", {}).get("data") or proto.get(3, {}).get("data") if isinstance(proto.get("3") or proto.get(3), dict) else None
                 if aid:
-                    dbg("MAJOR_REG", f"OK account_id={aid}")
                     return int(aid)
                 parsed = decode_protobuf_dict(r.content)
                 if "3" in parsed:
                     v = parsed["3"]
-                    dbg("MAJOR_REG", f"OK account_id={v}")
                     return int(v["data"] if isinstance(v, dict) else v)
-            except Exception as e:
-                dbg_exc("MAJOR_REG", e)
+            except Exception:
                 time.sleep(0.1)
-        dbg("MAJOR_REG", "FAILED after retries")
         return None
 
     def send_newbie(self, account_id: int, choice: int = 3, retries: int = 2) -> bool:
@@ -920,18 +847,14 @@ class GarenaClient:
             "X-Unity-Version": "2018.4.12f1",
             "Content-Length": str(len(encrypted)),
         }
-        dbg("NEWBIE", f"POST {Config.URL_NEWBIE_CHOICE} | acc={account_id} choice={choice}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 r = self.session.post(Config.URL_NEWBIE_CHOICE, headers=headers, data=encrypted, timeout=30, verify=False)
-                dbg("NEWBIE", f"attempt={attempt} status={r.status_code} body={_raw_preview(r.content)}")
                 if r.status_code == 200:
                     return True
                 time.sleep(0.1)
-            except Exception as e:
-                dbg_exc("NEWBIE", e)
+            except Exception:
                 time.sleep(0.1)
-        dbg("NEWBIE", "FAILED after retries")
         return False
 
     def send_choose_region(self, jwt: str, region: str = "BD", retries: int = 2) -> bool:
@@ -955,18 +878,14 @@ class GarenaClient:
             "Content-Length": str(len(body)),
             "Connection": "Keep-Alive",
         }
-        dbg("CHOOSE_REG", f"POST {url} | region={region}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 r = self.session.post(url, headers=headers, data=body, timeout=30, verify=False)
-                dbg("CHOOSE_REG", f"attempt={attempt} status={r.status_code} body={_raw_preview(r.content)}")
                 if r.status_code == 200:
                     return True
                 time.sleep(0.1)
-            except Exception as e:
-                dbg_exc("CHOOSE_REG", e)
+            except Exception:
                 time.sleep(0.1)
-        dbg("CHOOSE_REG", "FAILED after retries")
         return False
 
     def major_login(self, payload: bytes, login_url: str, release_version: str, retries: int = 3) -> Optional[Dict[str, Any]]:
@@ -983,17 +902,12 @@ class GarenaClient:
             "X-GA-SV": str(int(time.time())),
             "X-Unity-Version": Config.UNITY_VERSION,
         }
-        dbg("MAJOR_LOGIN", f"POST {url} | payload_len={len(payload)} release={release_version}")
-        for attempt in range(1, retries + 1):
+        for _ in range(retries):
             try:
                 resp = self.session.post(url, headers=hdrs, data=payload, verify=False, timeout=8)
-                dbg("MAJOR_LOGIN", f"attempt={attempt} status={resp.status_code} len={len(resp.content)}")
-                if DEBUG_RAW_BODY and resp.content:
-                    dbg("MAJOR_LOGIN", f"raw={_raw_preview(resp.content, 400)}")
                 if resp.status_code != 200 or len(resp.content) < 40:
                     continue
                 if b"Protection Bypass" in resp.content or b"account banned" in resp.content.lower():
-                    dbg("MAJOR_LOGIN", "BANNED / Protection Bypass detected")
                     return None
                 best = None
                 best_score = -1
@@ -1018,13 +932,9 @@ class GarenaClient:
                 if best and (("8" in best) or (8 in best)):
                     best["__RAW_HEX__"] = resp.content.hex()
                     best["__OFFSET__"] = best_off
-                    if DEBUG_PROTO:
-                        dbg("MAJOR_LOGIN", f"decoded proto (offset={best_off}) keys={list(best.keys())[:20]}")
                     return best
-            except Exception as e:
-                dbg_exc("MAJOR_LOGIN", e)
+            except Exception:
                 time.sleep(0.05)
-        dbg("MAJOR_LOGIN", "FAILED after retries")
         return None
 
     def get_login_data(self, payload: bytes, jwt_token: str, server_url: str, release_version: str) -> Optional[Dict[str, Any]]:
@@ -1043,12 +953,8 @@ class GarenaClient:
             "X-Unity-Version": Config.UNITY_VERSION,
             "X-EP-Counter": "1",
         }
-        dbg("GET_LOGIN", f"POST {url} | payload_len={len(payload)}")
         try:
             resp = self.session.post(url, headers=hdrs, data=payload, verify=False, timeout=10)
-            dbg("GET_LOGIN", f"status={resp.status_code} len={len(resp.content)}")
-            if DEBUG_RAW_BODY and resp.content:
-                dbg("GET_LOGIN", f"raw={_raw_preview(resp.content, 400)}")
             if resp.status_code != 200 or len(resp.content) < 50:
                 return None
             for off in [0, 64, 48, 32, 16, 8, 4]:
@@ -1056,13 +962,9 @@ class GarenaClient:
                     continue
                 cand = decode_protobuf_dict(resp.content[off:])
                 if cand and ("6" in cand or 6 in cand or "7" in cand or 7 in cand):
-                    if DEBUG_PROTO:
-                        dbg("GET_LOGIN", f"decoded proto (offset={off}) keys={list(cand.keys())[:20]}")
                     return cand
-            dbg("GET_LOGIN", "No valid proto found")
             return None
-        except Exception as e:
-            dbg_exc("GET_LOGIN", e)
+        except Exception:
             return None
 
 
@@ -1076,12 +978,10 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
                     content = json.load(f)
                     if isinstance(content, list):
                         existing = content
-            except Exception as e:
-                dbg_exc("SAVE", e)
+            except Exception:
                 existing = []
         for acc in existing:
             if str(acc.get("uid")) == str(data.get("uid")):
-                dbg("SAVE", f"UID {data.get('uid')} already exists, skip")
                 return
         existing.append(data)
         try:
@@ -1089,9 +989,8 @@ def _save_account_record(data: Dict[str, Any], output_filename: Optional[str] = 
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(existing, f, indent=2)
             os.replace(tmp, filename)
-            dbg("SAVE", f"Account saved: uid={data.get('uid')} name={data.get('name')} total={len(existing)}")
-        except Exception as e:
-            dbg_exc("SAVE", e)
+        except Exception:
+            pass
 
 
 class AccountGenerator:
@@ -1106,7 +1005,6 @@ class AccountGenerator:
         active_mode: bool = True,
     ) -> Optional[Dict[str, Any]]:
         api = GarenaClient(session)
-        dbg("CREATE", f"=== START create_one region={region} prefix={prefix} active={active_mode} ===")
 
         def _gd(rj, k):
             if not rj:
@@ -1122,30 +1020,22 @@ class AccountGenerator:
 
         release_v, game_version, login_url, gop_url, app_version = fetch_version_config(region, api.session)
         lang = Config.REGION_LANG.get(region.upper(), "en")
-        dbg("CREATE", f"vercfg release={release_v} game={game_version} login={login_url} gop={gop_url} app={app_version} lang={lang}")
 
         for _attempt in range(3):
-            dbg("CREATE", f"--- Outer attempt {_attempt + 1}/3 ---")
             try:
                 password = custom_password or generate_password()
-                dbg("CREATE", f"password_len={len(password)} custom={bool(custom_password)}")
 
                 uid = api.register_guest(password)
                 if not uid:
-                    dbg("CREATE", "register_guest failed, continue")
                     continue
-                dbg("CREATE", f"uid={uid}")
 
                 tok = api.get_token(uid, password)
                 if not tok:
-                    dbg("CREATE", "get_token failed, continue")
                     continue
 
                 open_id = tok["open_id"]
                 access_token = tok["access_token"]
                 platform = tok.get("platform", 4)
-                dbg("CREATE", f"open_id={open_id} platform={platform} access_token_len={len(access_token)}")
-
                 if region.upper() == "IND":
                     client_ip = random.choice(INDIA_IPS)
                 else:
@@ -1158,16 +1048,12 @@ class AccountGenerator:
                     "gpu_renderer": dev_tuple[2],
                     "gpu_version": dev_tuple[3],
                 }
-                dbg("CREATE", f"client_ip={client_ip} device={dev_tuple[0]} device_id={device_id}")
                 _save_device_entry(uid, device_id, client_ip, dev_tuple=dev_tuple)
                 _save_device_entry(open_id, device_id, client_ip, dev_tuple=dev_tuple)
 
                 nick = generate_random_name(prefix)
-                dbg("CREATE", f"nickname={nick}")
-
                 account_id = api.send_major_register(nick, access_token, open_id, region)
                 if not account_id:
-                    dbg("CREATE", "MajorRegister failed (1), retry with new device")
                     dev_tuple = random.choice(DEVICES)
                     dev_prof = {
                         "model": dev_tuple[0],
@@ -1177,49 +1063,39 @@ class AccountGenerator:
                     }
                     account_id = api.send_major_register(nick, access_token, open_id, region)
                 if not account_id:
-                    dbg("CREATE", "MajorRegister failed (2), continue")
                     continue
-                dbg("CREATE", f"account_id={account_id}")
 
                 api.send_newbie(int(account_id), 3)
 
                 res_json = None
-                for _login_att in range(1, 4):
-                    dbg("CREATE", f"MajorLogin attempt {_login_att}/3")
+                for _login_att in range(3):
                     mp, _ = build_login_and_data_payloads(
                         access_token, open_id, platform, game_version, lang, region,
                         client_ip, device_id=device_id, device_profile=dev_prof
                     )
                     res_json = api.major_login(mp, login_url, release_v)
                     if res_json and (("8" in res_json) or (8 in res_json)):
-                        dbg("CREATE", "MajorLogin got JWT")
                         break
                     time.sleep(0.01)
 
                 if not res_json:
-                    dbg("CREATE", "MajorLogin failed all attempts, continue")
                     continue
 
                 jwt_token = _gd(res_json, 8)
                 server_url_raw = _gd(res_json, 10)
-                dbg("CREATE", f"jwt_len={len(jwt_token) if jwt_token else 0} server_url_raw={server_url_raw}")
 
                 if not jwt_token:
-                    dbg("CREATE", "No JWT, continue")
                     continue
 
                 if not server_url_raw:
-                    dbg("CREATE", "No server_url, sending ChooseRegion")
                     api.send_choose_region(jwt_token, region)
-                    for _login_att2 in range(1, 4):
-                        dbg("CREATE", f"MajorLogin(2) attempt {_login_att2}/3")
+                    for _login_att2 in range(3):
                         mp2, _ = build_login_and_data_payloads(
                             access_token, open_id, platform, game_version, lang, region,
                             client_ip, device_id=device_id, device_profile=dev_prof
                         )
                         res_json2 = api.major_login(mp2, login_url, release_v)
                         if res_json2 and (("10" in res_json2) or (10 in res_json2)):
-                            dbg("CREATE", "MajorLogin(2) got server_url")
                             res_json = res_json2
                             break
                         time.sleep(0.01)
@@ -1229,16 +1105,13 @@ class AccountGenerator:
                     account_id = _gd(res_json, 1) or account_id
 
                 if not server_url_raw:
-                    dbg("CREATE", "Still no server_url, continue")
                     continue
                 if region.upper() == "IND" and ("client.ind.freefiremobile.com" in str(server_url_raw) or "ppmainecoonghj.com" in str(server_url_raw)):
                     server_url_raw = "https://clientbp.freefireind.in"
-                    dbg("CREATE", f"IND server_url override -> {server_url_raw}")
 
                 server_time = _gd(res_json, 21)
                 aes_ak = _gd(res_json, 22)
                 iv_i = _gd(res_json, 23)
-                dbg("CREATE", f"server_time={server_time} aes_ak_type={type(aes_ak).__name__} iv_i_type={type(iv_i).__name__}")
                 if "__RAW_HEX__" in res_json and "__OFFSET__" in res_json:
                     try:
                         _raw = bytes.fromhex(res_json["__RAW_HEX__"])[int(res_json["__OFFSET__"]):]
@@ -1260,13 +1133,11 @@ class AccountGenerator:
                             aes_ak = _rf[22]
                         if isinstance(_rf.get(23), (bytes, bytearray)) and len(_rf[23]) == 16:
                             iv_i = _rf[23]
-                        dbg("CREATE", f"raw re-parse fields={list(_rf.keys())}")
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                    except Exception:
+                        pass
                 ak_hex = (aes_ak.hex() if isinstance(aes_ak, (bytes, bytearray)) else (str(aes_ak).encode("latin1").hex() if isinstance(aes_ak, str) and len(aes_ak) == 16 else (str(aes_ak) if aes_ak else "")))
                 iv_hex = (iv_i.hex() if isinstance(iv_i, (bytes, bytearray)) else (str(iv_i).encode("latin1").hex() if isinstance(iv_i, str) and len(iv_i) == 16 else (str(iv_i) if iv_i else "")))
                 st_val = int(server_time) if (server_time and str(server_time).isdigit()) else int(time.time())
-                dbg("CREATE", f"ak_hex={ak_hex[:32]} iv_hex={iv_hex[:32]} st_val={st_val}")
 
                 level = 1
                 exp = 0
@@ -1274,7 +1145,6 @@ class AccountGenerator:
                 info_addrs = "" if region.upper() == "IND" else "202.81.106.13:39801"
 
                 if active_mode:
-                    dbg("CREATE", "ACTIVE mode: fetching GetLoginData")
                     try:
                         _, login_payload = build_login_and_data_payloads(
                             access_token, open_id, platform, game_version, lang, region,
@@ -1294,38 +1164,32 @@ class AccountGenerator:
                             acc_id_ld = _gf(1)
                             if acc_id_ld:
                                 account_id = acc_id_ld
-                            dbg("CREATE", f"GetLoginData -> level={level} exp={exp} nick={nick} acc_id={account_id} func={func_addrs} info={info_addrs}")
                         else:
-                            dbg("CREATE", "GetLoginData returned None, fallback level=2 exp=48")
                             level = 2
                             exp = 48
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                    except Exception:
                         level = 2
                         exp = 48
 
                     try:
                         api.send_newbie(int(account_id), 3)
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                    except Exception:
+                        pass
 
+                    # ── Auto Homer / Banner / Bio ──
                     _sess = api.session
-                    dbg("CREATE", "Auto Homer/Banner/Bio start")
                     try:
-                        ok_h = _mini_auto_homer(_sess, jwt_token, server_url_raw, release_v)
-                        dbg("CREATE", f"Auto Homer -> {ok_h}")
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                        _mini_auto_homer(_sess, jwt_token, server_url_raw, release_v)
+                    except Exception:
+                        pass
                     try:
-                        ok_b = _mini_auto_banner(_sess, jwt_token, server_url_raw, release_v)
-                        dbg("CREATE", f"Auto Banner -> {ok_b}")
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                        _mini_auto_banner(_sess, jwt_token, server_url_raw, release_v)
+                    except Exception:
+                        pass
                     try:
-                        ok_bio = _mini_auto_bio(_sess, jwt_token, server_url_raw, release_v)
-                        dbg("CREATE", f"Auto Bio -> {ok_bio}")
-                    except Exception as e:
-                        dbg_exc("CREATE", e)
+                        _mini_auto_bio(_sess, jwt_token, server_url_raw, release_v)
+                    except Exception:
+                        pass
 
                     record = {
                         "uid": str(uid),
@@ -1352,7 +1216,6 @@ class AccountGenerator:
                         "bio_status": True,
                     }
                 else:
-                    dbg("CREATE", "NON-ACTIVE mode")
                     record = {
                         "uid": str(uid),
                         "password": password,
@@ -1379,14 +1242,11 @@ class AccountGenerator:
                     }
 
                 _save_account_record(record, output_filename)
-                dbg("CREATE", f"=== SUCCESS uid={uid} name={nick} status={record['status']} ===")
                 return record
 
-            except Exception as e:
-                dbg_exc("CREATE", e)
+            except Exception:
                 time.sleep(0.1)
 
-        dbg("CREATE", "=== FAILED all attempts ===")
         return None
 
     @classmethod
@@ -1408,28 +1268,21 @@ class AccountGenerator:
 
         mode_label = "Active" if active_mode else "Non-Active"
         _emit(f"Initializing CGU {mode_label} Guest Generation ({count} accounts, Region: {region})...")
-        dbg("BATCH", f"Start count={count} region={region} prefix={prefix} active={active_mode}")
 
         def _worker(idx: int) -> Optional[Dict[str, Any]]:
-            dbg("BATCH", f"Worker {idx} start")
             _emit(f"[Account {idx}/{count}] Generating guest credentials ({prefix}_)...")
             acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
             if acc:
-                dbg("BATCH", f"Worker {idx} OK uid={acc.get('uid')}")
                 _emit(f"[OK] [Account {idx}/{count}] Created: {acc.get('name')} | UID: {acc.get('uid')} | Status: {acc.get('status')}")
                 return acc
-            dbg("BATCH", f"Worker {idx} failed, retrying once")
             _emit(f"[WARN] [Account {idx}/{count}] Generation failed, retrying...")
             retry_acc = cls.create_one(region=region, prefix=prefix, active_mode=active_mode)
             if retry_acc:
-                dbg("BATCH", f"Worker {idx} OK (retry) uid={retry_acc.get('uid')}")
                 _emit(f"[OK] [Account {idx}/{count}] Created: {retry_acc.get('name')} | UID: {retry_acc.get('uid')}")
                 return retry_acc
-            dbg("BATCH", f"Worker {idx} failed after retry")
             return None
 
         max_workers = min(max(1, count), 8)
-        dbg("BATCH", f"ThreadPool max_workers={max_workers}")
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = [pool.submit(_worker, idx) for idx in range(1, count + 1)]
             for fut in as_completed(futures):
@@ -1437,22 +1290,20 @@ class AccountGenerator:
                     acc = fut.result()
                     if acc:
                         results.append(acc)
-                except Exception as e:
-                    dbg_exc("BATCH", e)
+                except Exception:
+                    pass
 
         _emit(f"Generated {len(results)}/{count} CGU accounts successfully.")
-        dbg("BATCH", f"Done total_ok={len(results)}/{count}")
         return results
 
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("  CGU BR RANK GLORY — GUEST ACCOUNT GENERATOR (DEBUG FULL)")
-    print("  VERSION: OB56")
+    print("  CGU BR RANK GLORY — GUEST ACCOUNT GENERATOR")
     print("=" * 60)
     def _print_cb(msg):
         print(f"[*] {msg}")
-    res = AccountGenerator.generate_batch(count=4, region="ID", prefix="CGU", callback=_print_cb)
+    res = AccountGenerator.generate_batch(count=4, region="BD", prefix="CGU", callback=_print_cb)
     print(f"\nCompleted! Generated {len(res)} accounts.")
     for r in res:
         print(f"UID: {r['uid']} | Password: {r['password']} | Name: {r['name']}")
